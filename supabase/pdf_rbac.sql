@@ -221,13 +221,13 @@ $$;
 create or replace function public.is_admin()
 returns boolean language sql stable security definer set search_path = public
 as $$
-  select exists (select 1 from public.profiles where id = auth.uid() and role = 'super_admin' and account_status = 'Active');
+  select exists (select 1 from public.profiles where user_id = auth.uid() and role = 'super_admin' and account_status = 'Active');
 $$;
 
 create or replace function public.is_customer()
 returns boolean language sql stable security definer set search_path = public
 as $$
-  select exists (select 1 from public.profiles where id = auth.uid() and role = 'customer' and account_status = 'Active');
+  select exists (select 1 from public.profiles where user_id = auth.uid() and role = 'customer' and account_status = 'Active');
 $$;
 
 create or replace function public.has_permission(p_module text, p_action text default 'view')
@@ -252,11 +252,13 @@ as $$
         when 'support' then p_action = any(array['view', 'respond'])
         else false
       end
-      when 'beauty_staff' then (p_module = 'inventory' and p_action = any(array['view', 'manage']))
+      when p.role = 'beauty_staff' then (
+        (p_module = 'inventory' and p_action = any(array['view', 'manage']))
         or (p_module = 'activity' and p_action = 'view')
+      )
       else false
     end
-    from public.profiles p where p.id = auth.uid()
+    from public.profiles p where p.user_id = auth.uid()
   ), false);
 $$;
 
@@ -264,7 +266,7 @@ create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = public
 as $$
 begin
-  insert into public.profiles (id, first_name, last_name, email, skin_profile)
+  insert into public.profiles (user_id, first_name, last_name, email, skin_profile)
   values (
     new.id,
     coalesce(new.raw_user_meta_data ->> 'first_name', ''),
@@ -272,7 +274,7 @@ begin
     new.email,
     coalesce(new.raw_user_meta_data -> 'skin_profile', '{}'::jsonb)
   )
-  on conflict (id) do update set email = excluded.email;
+  on conflict (user_id) do update set email = excluded.email;
   return new;
 end;
 $$;
@@ -316,7 +318,7 @@ begin
   end if;
 
   if auth.uid() is not null then
-    select * into v_profile from public.profiles where id = auth.uid();
+    select * into v_profile from public.profiles where user_id = auth.uid();
     v_record := case when tg_op = 'DELETE' then to_jsonb(old) else to_jsonb(new) end;
     insert into public.user_activity_log (actor_id, action, details)
     values (
@@ -377,7 +379,7 @@ with check (id = auth.uid() and public.is_customer());
 create policy public_active_products on public.products for select
 using (status = 'Active' or public.has_permission('products', 'view'));
 create policy public_active_variants on public.product_variants for select
-using (exists (select 1 from public.products p where p.id = product_id and (p.status = 'Active' or public.has_permission('products', 'view'))));
+using (exists (select 1 from public.products p where p.product_id = product_id and (p.status = 'Active' or public.has_permission('products', 'view'))));
 create policy public_brands on public.brands for select using (true);
 create policy public_categories on public.categories for select using (true);
 create policy public_inventory on public.inventory for select using (true);
@@ -561,26 +563,26 @@ revoke insert on public.orders, public.order_items, public.payments, public.inve
 grant execute on function public.place_order(uuid, jsonb, numeric, numeric, numeric, numeric, text, text, text, text, text, text, text, text) to authenticated;
 
 create or replace view public.product_sales with (security_invoker = true) as
-select p.id, p.name, p.category_id,
+select p.product_id, p.name, p.category_id,
   coalesce(s.units_sold, 0)::integer as units_sold,
   coalesce(s.revenue, 0) as revenue,
   coalesce(i.stock, 0)::integer as stock,
   coalesce(i.reorder_level, 10)::integer as reorder_level,
   c.name as category_name
 from public.products p
-left join public.categories c on c.id = p.category_id
+left join public.categories c on c.category_id = p.category_id
 left join lateral (
   select sum(oi.quantity)::integer as units_sold,
     sum(oi.quantity * oi.price_at_purchase) as revenue
   from public.product_variants v
   join public.order_items oi on oi.variant_id = v.id
   join public.orders o on o.id = oi.order_id
-  where v.product_id = p.id and o.status <> 'Cancelled'
+  where v.product_id = p.product_id and o.status <> 'Cancelled'
 ) s on true
 left join lateral (
   select sum(inv.stock_quantity)::integer as stock, min(inv.reorder_level)::integer as reorder_level
   from public.product_variants v join public.inventory inv on inv.variant_id = v.id
-  where v.product_id = p.id
+  where v.product_id = p.product_id
 ) i on true;
 
 create or replace view public.sales_by_month with (security_invoker = true) as
@@ -592,13 +594,13 @@ from public.orders o where o.status <> 'Cancelled'
 group by 1 order by 1;
 
 create or replace view public.underperforming_products with (security_invoker = true) as
-select p.id, p.name, p.created_at from public.products p
+select p.product_id, p.name, p.created_at from public.products p
 where p.created_at < now() - interval '30 days'
 and not exists (
   select 1 from public.order_items oi
   join public.product_variants v on v.id = oi.variant_id
   join public.orders o on o.id = oi.order_id
-  where v.product_id = p.id and o.created_at >= now() - interval '30 days' and o.status <> 'Cancelled'
+  where v.product_id = p.product_id and o.created_at >= now() - interval '30 days' and o.status <> 'Cancelled'
 );
 grant select on public.product_sales, public.sales_by_month, public.underperforming_products to authenticated;
 
