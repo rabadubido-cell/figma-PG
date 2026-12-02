@@ -3,11 +3,13 @@
 **Source of truth:** [`schema/idempotent/schema_complete.sql`](schema/idempotent/schema_complete.sql) — the canonical schema that is live on Supabase (project `lvtlehesxweckggyemnm`). Fresh installs use [`schema/split/schema_fresh.sql`](schema/split/schema_fresh.sql); existing databases use [`schema/split/schema_upgrade.sql`](schema/split/schema_upgrade.sql).
 **Diagram formats:** Mermaid (paste into GitHub preview / mermaid.live) and DBML (import into dbdiagram.io).
 
-## Identifier convention
+---
 
-Every table has a **surrogate primary key named after the entity it identifies** (`product_id`, `brand_id`, `variant_id`, …), and every foreign key column carries the **same name as the primary key it references**. This is what your reference notation describes — `BRANDS.brands_ID < PRODUCTS.brand_id` is implemented as `brands.brand_id → products.brand_id`:
+## 1. Identifier Convention
 
-| Reference notation (your draft) | Implemented in Postgres | Table |
+Every table has a **surrogate primary key named after the entity it identifies** (`product_id`, `brand_id`, `variant_id`, …), and every foreign key column carries the **same name** as the primary key it references.
+
+| Draft notation | Implemented in Postgres | Table |
 |---|---|---|
 | `BRANDS.brands_ID` | `brands.brand_id` | BRANDS |
 | `CATEGORIES.categories_ID` | `categories.category_id` | CATEGORIES |
@@ -19,11 +21,11 @@ Every table has a **surrogate primary key named after the entity it identifies**
 | `ORDERS.orders_ID` | `orders.order_id` | ORDERS |
 | `SUPPORT_INQUIRIES.support_inquiries_ID` | `support_inquiries.inquiry_id` | SUPPORT_INQUIRIES |
 
-Child tables keep their natural entity keys. `cart_items` uses a surrogate `cart_item_id` because its identity includes a nullable `variant_id` — uniqueness is enforced by the expression index `(user_id, product_id, coalesce(variant_id, nil))` so two variants of one product can share a cart.
+`cart_items` uses a surrogate `cart_item_id` because its identity includes a nullable `variant_id` — uniqueness is enforced by the expression index `(user_id, product_id, coalesce(variant_id, nil))` so two variants of one product can share a cart.
 
 ---
 
-## Mermaid
+## 2. Mermaid Diagram
 
 ```mermaid
 erDiagram
@@ -137,7 +139,8 @@ erDiagram
         numeric additional_price
         numeric supplier_price "hidden cost = listing / 1.30"
         text sku UK
-        text_array images "up to 5 photos per variant"
+        text[] images "up to 5 photos per variant"
+        date expiry_date
     }
 
     INVENTORY {
@@ -360,7 +363,7 @@ erDiagram
 
 ---
 
-## DBML
+## 3. DBML Format
 
 ```dbml
 // External, managed by Supabase Auth — not created by schema/idempotent/schema_complete.sql
@@ -661,9 +664,9 @@ Table store_settings {
 
 ---
 
-## Reference list (your draft → implemented)
+## 4. Reference List (Draft → Implemented)
 
-| Your reference | Implemented as |
+| Draft reference | Implemented as |
 |---|---|
 | `BRANDS.brands_ID < PRODUCTS.brand_id` | `brands.brand_id → products.brand_id` (1:N) |
 | `CATEGORIES.categories_ID < PRODUCTS.category_id` | `categories.category_id → products.category_id` (1:N) |
@@ -691,64 +694,161 @@ Table store_settings {
 | `PROFILES.profiles_ID < USER_ADDRESSES.user_id` | `profiles.user_id → user_addresses.user_id` (1:N) |
 | `PROFILES.profiles_ID < USER_PAYMENT_METHODS.user_id` | `profiles.user_id → user_payment_methods.user_id` (1:N) |
 
-Additional real relationships also modelled in the schema (beyond your draft):
-
+**Additional relationships (beyond the draft):**
 | Relationship | Purpose |
 |---|---|
 | `products.product_id → product_reviews.product_id` | customer reviews of a delivered product |
-| `profiles.user_id → product_reviews.user_id` | one review per customer per product (`unique(product_id, user_id)`) |
+| `profiles.user_id → product_reviews.user_id` | one review per customer per product |
 | `profiles.user_id → recommendations.user_id` | personalised "For You" list |
 | `products.product_id → recommendations.product_id` | scored product |
-| `profiles.user_id → customer_product_interactions.user_id` | behaviour tracking (view/cart/wishlist/purchase) |
+| `profiles.user_id → customer_product_interactions.user_id` | behaviour tracking |
 | `products.product_id → customer_product_interactions.product_id` | behaviour per product |
-| `recommendations.recommendation_id → customer_product_interactions.recommendation_id` | ties an interaction back to the recommendation that produced it |
-| `profiles.user_id → user_activity_log.actor_id` | audit trail for the Activity Log page |
+| `recommendations.recommendation_id → customer_product_interactions.recommendation_id` | ties interaction to recommendation |
+| `profiles.user_id → user_activity_log.actor_id` | audit trail for Activity Log |
 
-### Cardinality legend
-
-| Symbol | Meaning in this schema |
+**Cardinality legend:**
+| Symbol | Meaning |
 |---|---|
 | `||--o{` | one-to-many (parent → children) |
 | `||--||` | one-to-one (`product_variants.variant_id` is unique in `inventory`) |
-| `?` | nullable foreign key (`created_by`, `order_id`, `purchase_order_id`, `user_id` on support) |
-
-### Delete behaviour
-
-| Relationship | On delete |
-|---|---|
-| `products → product_variants / cart_items / wishlist_items / recommendations / customer_product_interactions / product_reviews` | `CASCADE` (child rows die with the product) |
-| `profiles → orders / cart_items / wishlist_items / user_addresses / user_payment_methods / recommendations` | `CASCADE` |
-| `profiles → inventory_movements.created_by / user_activity_log.actor_id` | `SET NULL` (audit history survives) |
-| `orders → order_items / payments` | `CASCADE`; `orders → inventory_movements.order_id` | `SET NULL` |
-| `purchase_orders → purchase_order_items` | `CASCADE`; `purchase_orders → inventory_movements.purchase_order_id` | `SET NULL` |
+| `?` | nullable foreign key |
 
 ---
 
-## Design notes to say out loud in the presentation
+## 5. Business Flows
 
-1. **Every PK is named after its entity** (`product_id`, `brand_id`, `variant_id`) and every FK uses the *same* name as the PK it points to — that is why `products.brand_id` points at `brands.brand_id`, and it is what makes the ERD self-documenting.
-2. **Stock is tracked per variant, not per product.** `inventory.variant_id` is unique: one stock row per SKU. `product_variants` is what connects catalogue to stock.
-3. **Suppliers own the products through brands.** `brands.supplier_id` is required: one supplier owns many unique brands, each brand owns its products, and each product owns its size variants. The chain is `suppliers -> brands -> products -> product_variants`; there is no supplier/product junction table. `purchase_orders` point at the supplier, and `purchase_order_items` at the exact product/variant ordered. The Suppliers page audit therefore counts brands/products/variants through this ownership chain.
-4. **Every stock change is a ledger row.** `inventory_movements` is append-only and carries the reason: `order_id` (customer bought it) or `purchase_order_id` (supplier delivered it), plus `created_by` for who did it, `stock_after` (units remaining once the movement is applied) and `user_document` (the actor's `profiles.document_number`).
-5. **Orders snapshot the shipping details** in `orders` rather than referencing `user_addresses`, so the historical order keeps the address that was used at purchase time.
-6. **Row Level Security** is enabled on all 25 tables; every policy and privileged RPC calls `has_permission(module, action)`, which looks the role's grants up in the `role_permissions` table (single source of truth; `super_admin` bypasses, `customer` has no rows), and the browser never talks to tables directly for privileged actions — it calls RPCs (`place_order`, `record_inventory_movement`, `create_purchase_order`, `receive_purchase_order`, `submit_product_review`, `get_variant_supplier_costs`). The logged-in admin also fetches `get_my_permissions()` once per profile load so the UI hides/locks what the database would refuse anyway.
-7. **Every account gets a document number.** `handle_new_user()` stamps `profiles.document_number` from the `document_no_seq` sequence (`DOC-000001` style), which is what the Customers page shows and what the inventory ledger records as `inventory_movements.user_document`.
-8. **Discounts expire in the database, not just in the UI.** `expire_discounts()` reverts `products.price ← products.original_price`, clears `sale_price` / `discount_*`, and returns the products that just expired; `AdminDashboard` calls it on mount and every 30 seconds so a finished sale can never still show a strikethrough price.
-9. **Ratings are derived, never stored twice.** `products.rating` and `products.reviews` are recalculated by the `refresh_product_rating` trigger on every `product_reviews` insert/update/delete, and the public product page reads the review rows live.
-10. **The activity log is deliberately split.** `audit_user_activity()` (the `pg_audit` trigger) only records *staff* actions and returns early for customers and anonymous sessions; customer events are produced by `get_customer_activity()` (`order.placed`, `order.received`, `order.cancelled`, `support.ticket_submitted`) plus explicit `log_customer_activity('ai.chat', …)` calls from the beauty chat. Loyalty tiers come from `get_customer_segment()` so app and database can never disagree. Its `event_id` is `<entity-id>:<event>` (e.g. `5467c3a1-…:received`) because one order is reported by more than one branch (placed + received, or placed + cancelled) — a bare entity id would repeat and render duplicate React keys in the Activity Log table. `DataTable` additionally suffixes any colliding row key as a safety net.
-11. **Guest access needs grants *and* RLS.** PostgREST returns `401 permission denied for table X` whenever a table-level `GRANT` is missing — even when RLS would hide every row — so the signed-out storefront needs `SELECT` on `suppliers` when embedded by admin-owned queries and on `support_inquiries` (to return an insert representation) while their policies stay staff-only, so guests still read zero rows. Guests insert support tickets through `support_inquiries_guest_insert` (`user_id is null`), and reviewer names come from the product-scoped `get_product_review_authors` RPC rather than a `profiles()` embed, which 401s for guests, is filtered to `NULL` for other customers, and would expose reviewer emails. The RPC is `security definer` with a fixed empty `search_path` and returns only display-name columns for reviewers of the requested product; the old `security_invoker = off` view was removed.
-12. **Supplier cost is hidden and derived, never typed.** Each variant stores `product_variants.supplier_price`, the app listing price divided by 1.30 — the 30% markup lives in exactly one constant, `SUPPLIER_MARKUP_PERCENT` in `src/lib/catalog.ts`, so changing it changes no customer-facing price (shop prices are stored, never computed from cost). Purchase orders post only `variant_id` + `quantity`; `create_purchase_order` fills `purchase_order_items.unit_cost` server-side from that column and refuses a line when the supplier does not carry the product, so a cost can be neither faked nor shown. The column is also revoked from `anon` and `authenticated` (every other `product_variants` column the storefront and admins use stays granted), so nobody can read costs by calling PostgREST directly — the Purchases page gets them from `get_variant_supplier_costs`, which demands `purchases/view`. The admin modal reveals only the grand total, and `receive_purchase_order` increases stock for the exact variant ordered.
-13. **Roles are enforced in three layers that all read one table.** `role_permissions` (32 seeded grants) is the only place a permission is written down: the sidebar hides modules it has no grant for (`hasModulePermission` prefers the map returned by `get_my_permissions()` and falls back to the static mirror in `src/lib/permissions.ts`), the router wraps every admin page in `RequirePermission`, and PostgRLS re-checks `has_permission()` inside every policy — so copying a URL or calling PostgREST directly gets the same answer as the UI.
-14. **Product photos and variant photos never mix.** `products.image` / `products.images` (max 8, `{productId}/{uuid}.webp`) are the only photos used by cards, cart lines and wishlist items. `product_variants.images` (max 5, `{productId}/variants/{variantId}/{uuid}.webp`, enforced by `product_variants_images_max_check`) belong to one selectable variant and replace the detail-page and quick-view gallery while that variant is the effective selection (`selectedVariants[label] || options[0]`); variants without photos fall back to the product gallery. Because `product_variants` exposes column-level `SELECT` grants, `images` is listed in that grant list (inside `supabase/schema/idempotent/schema_complete.sql`) or every catalog read would 401.
-15. **Expiry is per variant and hides the SKU, not the product.** `product_variants.expiry_date` (nullable in the database for legacy rows, but required in the admin UI and every seed) is shown in admin Products / Inventory and watched on the Dashboard. `Expired` = `expiry_date <= current_date`, `Near Expiry` = `<= current_date + 60 days`; both are removed from the storefront catalog (the product stays listed while another variant is sellable, and disappears only when none are), and `place_order` re-checks the date server-side so a cart built before the flag cannot be checked out. Because it is a readable `product_variants` column, `expiry_date` is part of the column-level `SELECT` grant list (inside `supabase/schema/idempotent/schema_complete.sql`).
+### Flow A: Customer Checkout
+
+```
+Customer browses catalog → Adds to cart → Proceeds to checkout
+     ↓
+Checkout: Shipping info → Payment method (Card or COD) → Place Order
+     ↓
+place_order() RPC:
+  1. Validates stock per variant (server-side)
+  2. Inserts order row into orders table
+  3. Inserts order_items rows (variant-level line items)
+  4. Decrements inventory.stock_quantity
+  5. Inserts inventory_movement (Stock Out) linked to order_id
+  6. Inserts payment row (status: Pending)
+  7. Returns order with order_no
+     ↓
+Customer sees order confirmation → Order history in account page
+```
+
+**Database tables touched:** `orders`, `order_items`, `inventory`, `inventory_movements`, `payments`
+
+### Flow B: Purchase Order (Admin)
+
+```
+Admin selects supplier → Chooses products/variants → Sets quantities
+     ↓
+create_purchase_order() RPC:
+  1. Checks purchases/create permission via has_permission()
+  2. Validates supplier is active
+  3. Validates variant belongs to product, product's brand belongs to supplier
+  4. Inserts purchase_order row (status: Pending, po_no auto-generated)
+  5. Inserts purchase_order_items with unit_cost from supplier_price (hidden column)
+  6. Computes total_cost from quantity × unit_cost
+     ↓
+PO appears in Purchases table → Admin clicks "Mark Received"
+     ↓
+receive_purchase_order() RPC:
+  1. Checks purchases/manage permission
+  2. Validates PO not already received
+  3. For each item: increases inventory.stock_quantity
+  4. Inserts inventory_movement (Stock In) linked to purchase_order_id
+     ↓
+Stock is now available for customer orders
+```
+
+**Database tables touched:** `purchase_orders`, `purchase_order_items`, `inventory`, `inventory_movements`
+
+### Flow C: Customer Support Ticket
+
+```
+Customer opens support chat → Submits message
+     ↓
+support_inquiries row inserted (status: Open, channel: Chat)
+     ↓
+Admin opens Contact Us Report → Selects inquiry → Types reply → Send Reply
+     ↓
+send-support-reply Edge Function:
+  1. Sends email via Brevo SMTP (requires BREVO_API_KEY env var)
+  2. Inserts support_responses row (inquiry_id, response, sent_at)
+  3. Updates support_inquiries: status=Resolved, support_reply=text, last_reply
+     ↓
+Customer receives email reply → Ticket shows Resolved in admin report
+```
+
+**Database tables touched:** `support_inquiries`, `support_responses`
+
+**Edge Function:** `send-support-reply` (requires `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME`, `SUPABASE_SERVICE_ROLE_KEY`)
+
+### Flow D: Beauty Quiz & Recommendations
+
+```
+Customer takes beauty quiz (skin type, concerns, age range)
+     ↓
+profiles.skin_profile updated with quiz answers
+     ↓
+For You page: recommendProducts() scores products using:
+  - Rating and reviews
+  - Quiz/profile text match against product tags
+  - Local purchase-history keywords
+  - Active recommendation rules (recommendation_rules table)
+  - Availability (stock > 0, not expired)
+     ↓
+Customer sees personalized product ranking with scores and reasons
+```
+
+**Database tables touched:** `profiles`, `recommendation_rules`, `products`, `customer_product_interactions`
+
+### Flow E: Admin User Management
+
+```
+Super Admin opens Users and Roles → Invites user
+     ↓
+manage-user Edge Function:
+  1. Verifies actor is super_admin via profiles
+  2. auth.admin.inviteUserByEmail() creates auth identity
+  3. Inserts/updates profiles row with role (beauty_admin, beauty_staff, super_admin)
+  4. Inserts user_activity_log entry (action: user.invited)
+     ↓
+User receives invitation email → Signs in → Gets module permissions via get_my_permissions()
+     ↓
+UI sidebar filters modules based on role_permissions grants
+```
+
+**Database tables touched:** `profiles`, `user_activity_log`, `auth.users` (Supabase Auth)
+
+**Edge Function:** `manage-user` (requires `SUPABASE_SERVICE_ROLE_KEY`)
+
+### Flow F: Inventory Movement (Stock Adjustment)
+
+```
+Admin opens Inventory → Adjusts stock quantity
+     ↓
+record_inventory_movement() RPC:
+  1. Checks inventory/manage permission
+  2. Validates movement type (Stock In / Stock Out)
+  3. Locks inventory row (FOR UPDATE) to prevent race conditions
+  4. Calculates next stock level, rejects if negative
+  5. Updates inventory.stock_quantity and updated_at
+  6. Inserts inventory_movement row with user_document and reference
+     ↓
+Stock level updated, movement recorded in ledger
+```
+
+**Database tables touched:** `inventory`, `inventory_movements`
 
 ---
 
-## Roles & permission matrix
+## 6. Roles & Permission Matrix
 
-Four roles live in `profiles.role` (`customer | beauty_staff | beauty_admin | super_admin`). Grants are rows in `role_permissions(role, module, action)`; `has_permission(module, action)` reads that table (`super_admin` → always true, `customer` → always false, inactive accounts → false), and `get_my_permissions()` returns the caller's whole map (`{ module: [actions] }`) for the UI.
+Four roles live in `profiles.role` (`customer | beauty_staff | beauty_admin | super_admin`). Grants are rows in `role_permissions(role, module, action)`; `has_permission(module, action)` reads that table (`super_admin` → always true, `customer` → always false, inactive accounts → false), and `get_my_permissions()` returns the caller's whole map for the UI.
 
-| Module | `super_admin` | `beauty_admin` | `beauty_staff` | `customer` |
+| Module | super_admin | beauty_admin | beauty_staff | customer |
 |---|---|---|---|---|
 | dashboard | all | view | — | — |
 | products | all | view, create, edit, delete | — | — |
@@ -765,158 +865,120 @@ Four roles live in `profiles.role` (`customer | beauty_staff | beauty_admin | su
 | users | all (bypass) | — (hidden) | — (hidden) | — |
 | settings | all (bypass) | — (hidden) | — (hidden) | — |
 
-`super_admin` has no rows — it bypasses the lookup entirely, so it inherits every future grant automatically (all 14 modules × 8 actions from `get_my_permissions()`). 32 seeded rows = 29 for `beauty_admin` + 3 for `beauty_staff`.
+`super_admin` has no rows — it bypasses the lookup entirely. 32 seeded rows = 29 for `beauty_admin` + 3 for `beauty_staff`.
 
-Enforcement layers, all consulting the same table:
-
-1. **UI** — `hasModulePermission()` (`src/lib/permissions.ts`) prefers `user.permissions` (fetched once per profile load via `get_my_permissions()`) and falls back to the static mirror; the sidebar filters its items and action buttons disable without the grant.
-2. **Routes** — `RequirePermission` in `src/App.tsx` sends an unpermitted admin to `getFirstAdminRoute(user)` (e.g. `beauty_staff` lands on `/admin/inventory`).
-3. **Database** — every RLS policy and privileged RPC re-evaluates `has_permission()`, and `role_permissions` itself has RLS enabled with **no policies** plus revoked grants (only the security-definer functions read it).
-
-## Bootstrap admin accounts
-
-Seeded by `supabase/admin_accounts.sql` (run with `psql -v account_pwd=…`; the password never appears in a file):
-
-| Email | Role | Status | Purpose |
-|---|---|---|---|
-| `beautyadmin@pgbeauty.test` | `beauty_admin` | Active | Full admin except Users & Settings (replaces `admin@`, `admin2@` — their roles, POs and stock movements were transferred here) |
-| `beautystaff@pgbeauty.test` | `beauty_staff` | Active | Inventory + Activity Log only (replaces `1admin@`) |
-| `admin3@pgbeauty.test` | `super_admin` | Active | Remaining super admin — owns Users & Settings |
-
-The retired accounts `admin@pgbeauty.test`, `admin2@pgbeauty.test` and `1admin@pgbeauty.test` were deleted from `auth.users` (profiles cascade); their audit history was preserved: 24 purchase orders + 82 stock movements now belong to `beautyadmin@`, and the 3 seeded orders were reassigned to `maria.santos@pgbeauty.test`.
+**Enforcement layers (all consult role_permissions):**
+1. **UI** — `hasModulePermission()` prefers `user.permissions` from `get_my_permissions()`, falls back to static mirror
+2. **Routes** — `RequirePermission` wrapper on admin pages
+3. **Database** — every RLS policy re-evaluates `has_permission()`
 
 ---
 
-## App-to-Schema Audit
+## 7. Bootstrap Admin Accounts
 
-**Audit scope:** Every `supabase.from('table')` and `supabase.rpc('fn')` call in `src/` was compared against `schema/idempotent/schema_complete.sql`.
+Seeded by `supabase/admin_accounts.sql`:
 
-**Environment note:** `.env.local` carries `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` for the project `lvtlehesxweckggyemnm`. This audit started as a static code-level comparison (app query surface vs. the consolidated schema file) and was then verified by executing `schema/idempotent/schema_complete.sql` against that live project, so `schema/idempotent/schema_complete.sql` is both the source of truth and the deployed state.
+| Email | Role | Status | Purpose |
+|---|---|---|---|
+| `beautyadmin@pgbeauty.test` | `beauty_admin` | Active | Full admin except Users & Settings |
+| `beautystaff@pgbeauty.test` | `beauty_staff` | Active | Inventory + Activity Log only |
+| `admin3@pgbeauty.test` | `super_admin` | Active | Remaining super admin — owns Users & Settings |
 
-### Result: MATCH — no discrepancies
+---
 
-All 25 tables, 4 views, and every RPC/Edge Function the app calls are defined in `schema/idempotent/schema_complete.sql`. All column names referenced in the app's `.select()` / `.insert()` / `.update()` calls exist on the corresponding tables.
+## 8. App-to-Schema Audit
 
-### Tables used by the app (all 25 present in schema)
+**25 tables, 3 views, 17 RPCs, 2 Edge Functions** — all verified present in `schema/idempotent/schema_complete.sql`. No schema drift detected.
 
-| # | Table | App usage | Schema status |
-|---|-------|-----------|---------------|
-| 1 | `profiles` | Auth context, customer admin, recommendations, dashboard counts | ✅ Defined |
-| 2 | `brands` | Product CRUD, catalog reads | ✅ Defined |
-| 3 | `categories` | Product CRUD, catalog reads, recommendation rules | ✅ Defined |
-| 4 | `products` | Catalog, product CRUD, order items, reviews, interactions | ✅ Defined |
-| 5 | `product_variants` | Catalog variants, inventory, order items, purchase items | ✅ Defined |
-| 6 | `inventory` | Stock reads, low-stock alerts, stock mutations | ✅ Defined |
-| 7 | `suppliers` | Supplier CRUD, purchase orders | ✅ Defined |
-| 8 | `purchase_orders` | PO lifecycle, receive flow | ✅ Defined |
-| 9 | `purchase_order_items` | PO line items | ✅ Defined |
-| 10 | `orders` | Checkout, order history, transactions, sales | ✅ Defined |
-| 11 | `order_items` | Order line items | ✅ Defined |
-| 12 | `payments` | Written by `place_order` RPC | ✅ Defined |
-| 13 | `inventory_movements` | Written by `place_order` / `record_inventory_movement` / `receive_purchase_order` | ✅ Defined |
-| 14 | `cart_items` | Cart context, wishlist/insights reads | ✅ Defined |
-| 15 | `wishlist_items` | Wishlist context, insights reads | ✅ Defined |
-| 16 | `user_addresses` | Customer account addresses | ✅ Defined |
-| 17 | `user_payment_methods` | Customer account payment methods | ✅ Defined |
-| 18 | `recommendation_rules` | Recommendation engine rules | ✅ Defined |
-| 19 | `recommendations` | "For You" recommendations | ✅ Defined |
-| 20 | `customer_product_interactions` | Behavior tracking, recommendations | ✅ Defined |
-| 21 | `user_activity_log` | Staff actions via the `audit_user_activity` trigger + explicit `log_customer_activity('ai.chat')` from the chat; customer events are derived by `get_customer_activity()` | ✅ Defined |
-| 22 | `support_inquiries` | Support tickets (chat + admin inbox) | ✅ Defined |
-| 23 | `support_responses` | Support agent replies | ✅ Defined |
-| 24 | `product_reviews` | Product reviews via `submit_product_review` RPC | ✅ Defined |
-| 25 | `role_permissions` | Not queried directly — read only by `has_permission()` (every RLS policy) and `get_my_permissions()` (AuthContext) | ✅ Defined + seeded (32 grants) |
-| 26 | `store_settings` | Admin Settings page persists store name, email, currency, timezone, low stock threshold; Recommendations page persists endpoint config | ✅ Defined + seeded (5 defaults) |
+### Tables (26 total)
 
-### Views used by the app (all 3 present in schema)
+| # | Table | App usage |
+|---|---|---|
+| 1 | profiles | Auth context, customer admin, recommendations, dashboard counts |
+| 2 | brands | Product CRUD, catalog reads |
+| 3 | categories | Product CRUD, catalog reads, recommendation rules |
+| 4 | products | Catalog, product CRUD, order items, reviews, interactions |
+| 5 | product_variants | Catalog variants, inventory, order items, purchase items |
+| 6 | inventory | Stock reads, low-stock alerts, stock mutations |
+| 7 | suppliers | Supplier CRUD, purchase orders |
+| 8 | purchase_orders | PO lifecycle, receive flow |
+| 9 | purchase_order_items | PO line items |
+| 10 | orders | Checkout, order history, transactions, sales |
+| 11 | order_items | Order line items |
+| 12 | payments | Written by place_order RPC |
+| 13 | inventory_movements | Written by place_order, record_inventory_movement, receive_purchase_order |
+| 14 | cart_items | Cart context |
+| 15 | wishlist_items | Wishlist context |
+| 16 | user_addresses | Customer account addresses |
+| 17 | user_payment_methods | Customer account payment methods |
+| 18 | recommendation_rules | Recommendation engine rules |
+| 19 | recommendations | "For You" recommendations |
+| 20 | customer_product_interactions | Behavior tracking, recommendations |
+| 21 | user_activity_log | Staff actions via trigger, customer events via RPC |
+| 22 | support_inquiries | Support tickets (chat + admin inbox) |
+| 23 | support_responses | Support agent replies |
+| 24 | product_reviews | Product reviews via submit_product_review RPC |
+| 25 | role_permissions | Read only by has_permission() and get_my_permissions() |
+| 26 | store_settings | Admin Settings persistence, Recommendations endpoint config |
 
-| # | View | App usage | Schema status |
-|---|------|-----------|---------------|
-| 27 | `product_sales` | Admin sales summary, dashboard | ✅ Defined |
-| 28 | `sales_by_month` | Admin dashboard sales trend | ✅ Defined |
-| 29 | `underperforming_products` | Defined in schema; not yet queried by frontend | ✅ Defined |
+### Views (3)
 
-### RPCs called by the app (all present in schema)
+| # | View | App usage |
+|---|---|---|
+| 1 | product_sales | Admin sales summary, dashboard |
+| 2 | sales_by_month | Admin dashboard sales trend |
+| 3 | underperforming_products | Defined; not yet queried by frontend |
 
-| # | RPC | Caller | Schema status |
-|---|-----|--------|---------------|
-| 1 | `place_order` | `src/lib/catalog.ts` (`createOrder`) | ✅ Defined + granted |
-| 2 | `record_inventory_movement` | `src/pages/admin/AdminInventory.tsx` | ✅ Defined + granted |
-| 3 | `create_purchase_order` | `src/lib/adminData.ts` — variant-level lines (`product_id` + `variant_id` + `quantity`); validates the product is owned by a brand of that supplier and reads `unit_cost` from the hidden `product_variants.supplier_price` | ✅ Defined + granted |
-| 4 | `receive_purchase_order` | `src/lib/adminData.ts` | ✅ Defined + granted |
-| 5 | `submit_product_review` | `src/components/ProductModal.tsx` | ✅ Defined + granted |
-| 6 | `touch_user_activity` | `src/context/AuthContext.tsx` | ✅ Defined + granted |
-| 7 | `get_staff_activity` | `src/lib/adminData.ts` (`fetchUserActivity`) | ✅ Defined + granted |
-| 8 | `get_customer_activity` | `src/lib/adminData.ts` (`fetchCustomerActivity`) | ✅ Defined + granted |
-| 9 | `set_customer_account_status` | `src/lib/adminData.ts` | ✅ Defined + granted |
-| 10 | `get_customer_segment` | `src/lib/adminData.ts` (`fetchCustomers`) — loyalty tier per customer | ✅ Defined + granted |
-| 11 | `expire_discounts` | `src/lib/catalog.ts` (`expireEndedDiscounts`), fired by `AdminDashboard.tsx` on mount and every 30s | ✅ Defined + granted |
-| 12 | `log_customer_activity` | `src/components/FloatingChat.tsx` (`ai.chat` only) | ✅ Defined + granted |
-| 13 | `touch_customer_activity` | Defined in schema; not yet called by frontend | ✅ Defined |
-| 14 | `get_variant_supplier_costs` | `src/lib/adminData.ts` (`fetchPurchaseCatalog`) — returns hidden `supplier_price` rows for the PO grand total; gated by `purchases/view`, and the column itself is revoked from `anon`/`authenticated` | ✅ Defined + granted |
-| 15 | `get_my_permissions` | `src/context/AuthContext.tsx` (non-customer profile load) — returns `{ module: [actions] }` from `role_permissions`; UI fallback when the RPC is unavailable | ✅ Defined + granted |
-| 16 | `get_search_suggestions` | `src/lib/searchSuggestions.ts` (`CustomerNav`) - up to five frequent products and five non-cancelled top sellers; guests get the global interaction fallback | Defined + granted |
-| 17 | `get_product_review_authors` | `src/pages/customer/ProductDetailPage.tsx` - product-scoped reviewer display names; only name columns are returned, with execute limited to `anon, authenticated` | Defined + granted |
+### RPCs (17)
 
-### RPCs that exist for database triggers (not called by the frontend)
+| # | RPC | Caller |
+|---|-----|--------|
+| 1 | place_order | Customer checkout |
+| 2 | record_inventory_movement | Admin inventory adjustment |
+| 3 | create_purchase_order | Admin PO creation |
+| 4 | receive_purchase_order | Admin PO receiving |
+| 5 | submit_product_review | Customer product review |
+| 6 | touch_user_activity | Auth context session tracking |
+| 7 | get_staff_activity | Admin activity log |
+| 8 | get_customer_activity | Admin customer activity |
+| 9 | set_customer_account_status | Admin customer status toggle |
+| 10 | get_customer_segment | Customer loyalty tier |
+| 11 | expire_discounts | Dashboard sale window expiry |
+| 12 | log_customer_activity | Beauty chat AI interaction |
+| 13 | touch_customer_activity | Defined; not yet called |
+| 14 | get_variant_supplier_costs | Admin PO catalog cost lookup |
+| 15 | get_my_permissions | Auth context RBAC map |
+| 16 | get_search_suggestions | Customer nav search dropdown |
+| 17 | get_product_review_authors | Product detail reviewer names |
 
-| # | RPC | Purpose | Schema status |
-|---|-----|---------|---------------|
-| 16 | `handle_new_user` | `auth` trigger — fills `first_name`, `last_name`, `email`, `skin_profile` and stamps `profiles.document_number` from `document_no_seq` | ✅ Defined |
-| 17 | `audit_user_activity` | `pg_audit` trigger — **staff-only**: returns early for customers and for unauthenticated sessions | ✅ Defined |
-| 18 | `refresh_product_rating` | Trigger `trg_refresh_product_rating` keeps `products.rating` / `products.reviews` in sync with `product_reviews` | ✅ Defined |
-
-`has_permission(module, action)` is not called by the frontend directly — it is the security-definer helper inside every RLS policy and privileged RPC (table lookup in `role_permissions`).
-
-### Sequences
-
-| # | Sequence | Purpose |
-|---|----------|---------|
-| 1 | `document_no_seq` | Generates `DOC-000001`-style `profiles.document_number` values in `handle_new_user()`; read by the Customers page and written to `inventory_movements.user_document` |
-
-### Edge Function called by the app (present in supabase/functions/)
+### Edge Functions (2)
 
 | # | Function | Caller | Tables touched |
 |---|----------|--------|----------------|
-| 1 | `manage-user` | `src/lib/adminData.ts` (`manageUser`) | `profiles`, `user_activity_log`, `auth.users` |
-| 2 | `send-support-reply` | `src/pages/admin/AdminPages.tsx` (`ContactUsReportPage.sendReply`) | `support_inquiries`, `support_responses` |
+| 1 | manage-user | Admin user invite/role/status | profiles, user_activity_log, auth.users |
+| 2 | send-support-reply | Admin support ticket reply | support_inquiries, support_responses |
 
-**Note:** `send-support-reply` requires `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME`, and `SUPABASE_SERVICE_ROLE_KEY` environment variables set in the Supabase Dashboard → Edge Functions → Environment variables. It sends support inquiry replies via Brevo SMTP and records them in `support_responses` + updates `support_inquiries` status to `Resolved`.
+### Storage (1)
 
-### Storage bucket used by the app
+| # | Bucket | App usage |
+|---|--------|-----------|
+| 1 | product-images | Product photos and per-variant photos |
 
-| # | Bucket | App usage | Schema status |
-|---|--------|-----------|---------------|
-| 1 | `product-images` | `src/lib/productImages.ts` (upload/remove product photos and per-variant photos under `{productId}/variants/{variantId}/`) | ✅ Defined + policies |
+---
 
-### Columns referenced by the app that exist in the schema
+## 9. Key Design Decisions
 
-Every column referenced in app queries was verified present:
+| Decision | Reasoning |
+|---|---|
+| Stock tracked per variant, not per product | Different sizes have different stock levels |
+| Orders snapshot shipping details | Historical orders keep the address used at purchase time |
+| `supplier_price` hidden column, 30% markup | Prevents cost faking; cost derived server-side |
+| `role_permissions` has no FK to profiles | Logical match only; queried by security-definer functions |
+| `super_admin` bypasses permission table | Automatically inherits all future grants |
+| Ratings derived from reviews via trigger | Never stored twice; always consistent |
+| `inventory_movements` is append-only ledger | Every stock change traced with reason and actor |
+| RLS on all 26 tables | Database-level enforcement, not just UI guards |
 
-- `profiles`: user_id, first_name, last_name, email, phone, role, skin_profile, account_status, last_seen_at, created_at, document_number
-- `brands`: brand_id, name, description, supplier_id, created_at
-- `categories`: category_id, name, description, image, created_at
-- `products`: product_id, brand_id, category_id, name, description, price, original_price, sale_price, discount_type, discount_value, discount_start, discount_end, image, images, tags, rating, reviews, badge, status, created_at
-- `product_variants`: variant_id, product_id, size, additional_price, supplier_price, sku, images, expiry_date
-- `inventory`: inventory_id, variant_id, stock_quantity, reorder_level, updated_at
-- `suppliers`: supplier_id, name, contact_name, contact_email, phone, address, status, created_at
-- `purchase_orders`: purchase_order_id, created_by, supplier_id, status, total_cost, expected_delivery, payment_terms, notes, created_at, po_no
-- `purchase_order_items`: purchase_order_item_id, purchase_order_id, product_id, variant_id, quantity, unit_cost
-- `orders`: order_id, user_id, total_amount, subtotal, shipping_fee, tax, status, payment_status, stripe_payment_intent_id, payment_method, shipping_name, shipping_email, shipping_phone, shipping_address, shipping_city, shipping_zip, shipping_country, created_at, order_no
-- `order_items`: order_item_id, order_id, variant_id, quantity, price_at_purchase
-- `payments`: payment_id, order_id, provider, provider_reference, status, amount, created_at
-- `inventory_movements`: movement_id, variant_id, movement_type, quantity, stock_after, user_document, reference, notes, created_by, created_at, movement_no, order_id, purchase_order_id
-- `cart_items`: cart_item_id, user_id, product_id, variant_id, quantity, updated_at
-- `wishlist_items`: user_id, product_id, created_at
-- `user_addresses`: address_id, user_id, label, full_name, line1, city, zip, phone, is_default, created_at, updated_at
-- `user_payment_methods`: payment_method_id, user_id, method_type, label, detail, is_default, created_at
-- `recommendation_rules`: rule_id, rule_name, trigger_skin_type, target_category_id, weight_modifier, is_active
-- `recommendations`: recommendation_id, user_id, product_id, score, reason, created_at
-- `customer_product_interactions`: interaction_id, user_id, product_id, recommendation_id, interaction_type, created_at
-- `user_activity_log`: activity_id, actor_id, action, details, created_at
-- `support_inquiries`: inquiry_id, user_id, customer_name, email, subject, message, status, channel, sentiment, support_reply, last_reply, created_at
-- `support_responses`: response_id, inquiry_id, customer_name, email, response, sent_at
-- `product_reviews`: review_id, product_id, user_id, rating, review, created_at
-- `role_permissions`: role, module, action, created_at (composite PK `role + module + action`)
+---
 
-**Conclusion:** `schema/idempotent/schema_complete.sql` is the accurate, complete source of truth for the Supabase database that the running app uses. No schema drift was detected.
+**Conclusion:** `schema/idempotent/schema_complete.sql` is the accurate, complete source of truth for the Supabase database that the running app uses. All 26 tables, 3 views, 17 RPCs, and 2 Edge Functions are defined and verified.
