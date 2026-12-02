@@ -810,13 +810,26 @@ export function AdminRecommendations() {
   const { toasts, add: addToast, remove } = useToast();
   const [endpointOpen, setEndpointOpen] = useState(false);
   const [endpoint, setEndpoint] = useState('https://api.pgbeauty.ai/v1/recommend');
+  const [apiKey, setApiKey] = useState('');
+  const [loadingConfig, setLoadingConfig] = useState(true);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<'idle' | 'ok' | 'fail'>('idle');
   const [addRuleOpen, setAddRuleOpen] = useState(false);
   const [rules, setRules] = useState<any[]>([]);
   const [newRule, setNewRule] = useState({ name: '', desc: '', priority: 'Medium' });
   const { products } = useCatalog();
-  useEffect(() => { void fetchRecommendationRules().then(setRules).catch(error => addToast('error', error.message)); }, []);
+  useEffect(() => {
+    void fetchRecommendationRules().then(setRules).catch(error => addToast('error', error.message));
+    void supabase.from('store_settings').select('setting_key, setting_value').in('setting_key', ['recommendation_endpoint', 'recommendation_api_key']).then(({ data }) => {
+      const byKey = (data || []).reduce((acc: Record<string, string>, row: any) => {
+        acc[row.setting_key] = row.setting_value;
+        return acc;
+      }, {});
+      setEndpoint(byKey.recommendation_endpoint || 'https://api.pgbeauty.ai/v1/recommend');
+      setApiKey(byKey.recommendation_api_key || '');
+      setLoadingConfig(false);
+    }).then(undefined, () => setLoadingConfig(false));
+  }, []);
 
   const testConnection = async () => {
     setTesting(true); setTestResult('idle');
@@ -830,6 +843,23 @@ export function AdminRecommendations() {
     } finally { setTesting(false); }
   };
 
+  const saveEndpointConfig = async () => {
+    try {
+      await supabase.from('store_settings').upsert(
+        { setting_key: 'recommendation_endpoint', setting_value: endpoint, updated_at: new Date().toISOString() },
+        { onConflict: 'setting_key' }
+      );
+      await supabase.from('store_settings').upsert(
+        { setting_key: 'recommendation_api_key', setting_value: apiKey, updated_at: new Date().toISOString() },
+        { onConflict: 'setting_key' }
+      );
+      setEndpointOpen(false);
+      addToast('success', 'Endpoint configuration saved.');
+    } catch (cause) {
+      addToast('error', cause instanceof Error ? cause.message : 'Unable to save endpoint configuration.');
+    }
+  };
+
   const addRule = () => {
     if (!newRule.name) { addToast('error', 'Rule name is required.'); return; }
     void saveRecommendationRule(newRule).then(() => {
@@ -839,6 +869,9 @@ export function AdminRecommendations() {
     }).catch(error => addToast('error', error.message));
   };
 
+  const activeRulesCount = rules.filter(r => r.active).length;
+  const totalRules = rules.length;
+
   return (
     <AdminSidebar>
       <div className="flex flex-col gap-6 animate-fade-in">
@@ -847,9 +880,9 @@ export function AdminRecommendations() {
         {/* Model status */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {[
-            { label: 'Model Accuracy', value: '94.2%', status: 'Healthy', color: 'emerald' },
-            { label: 'Last Retrained', value: 'Sept 19, 2026', status: '2 days ago', color: 'blue' },
-            { label: 'Active Rules', value: '24', status: '3 pending', color: 'amber' },
+            { label: 'Active Rules', value: String(activeRulesCount), status: `${totalRules - activeRulesCount} pending`, color: 'amber' },
+            { label: 'Total Rules', value: String(totalRules), status: 'configured', color: 'blue' },
+            { label: 'Endpoint', value: loadingConfig ? '—' : (endpoint.split('/')[2] || 'not set'), status: endpoint ? 'configured' : 'not set', color: endpoint ? 'emerald' : 'rose' },
           ].map(s => (
             <div key={s.label} className={`bg-white border rounded-[var(--radius-xl)] p-4 border-${s.color}-200`}>
               <div className="text-2xl font-bold">{s.value}</div>
@@ -872,7 +905,7 @@ export function AdminRecommendations() {
               </p>
               <div className="mt-3 p-3 bg-[var(--slate-admin)] rounded-[var(--radius-lg)] font-mono text-xs text-emerald-400 overflow-x-auto">
                 <div className="text-white/40">// Recommendation API Endpoint</div>
-                <div>POST https://api.pgbeauty.ai/v1/recommend</div>
+                <div>POST {endpoint}</div>
                 <div className="text-white/40 mt-1">// Request payload: customer_id, product_ids, profile_signals</div>
                 <div className="text-white/40">// Response: &#123; products: [&#123; id, score, reason &#125;] &#125;</div>
               </div>
@@ -912,16 +945,18 @@ export function AdminRecommendations() {
                 <button className="text-[var(--muted-foreground)] hover:text-[var(--foreground)] p-1" onClick={() => addToast('info', `Editing rule: ${rule.name}`)}><Edit2 size={13} /></button>
               </div>
             ))}
+            {rules.length === 0 && <p className="text-xs text-[var(--muted-foreground)] text-center py-4">No recommendation rules configured yet.</p>}
           </div>
         </div>
       </div>
       <Modal open={endpointOpen} onClose={() => setEndpointOpen(false)} title="Configure Recommendation Endpoint">
         <div className="flex flex-col gap-4">
           <Input label="API Endpoint URL" value={endpoint} onChange={e => setEndpoint(e.target.value)} />
-          <Input label="API Key (Bearer Token)" type="password" placeholder="sk-••••••••••••••••" />
+          <Input label="API Key (Bearer Token)" type="password" value={apiKey} onChange={e => setApiKey(e.target.value)} placeholder="sk-••••••••••••••••" />
+          <p className="text-xs text-[var(--muted-foreground)]">Stored in the database and read by the recommendation engine at runtime.</p>
           <div className="flex gap-3 mt-2">
             <Button variant="outline" onClick={() => setEndpointOpen(false)} className="flex-1">Cancel</Button>
-            <Button onClick={() => { setEndpointOpen(false); addToast('success', 'Endpoint configuration saved!'); }} className="flex-1">Save Configuration</Button>
+            <Button onClick={() => void saveEndpointConfig()} className="flex-1">Save Configuration</Button>
           </div>
         </div>
       </Modal>
@@ -974,38 +1009,6 @@ function getReportData(reportKey: string, products: any[]) {
 
   const lowStockRows = inventoryRows.filter(row => row.stock < row.reorder + 3);
 
-  const salesRows = [
-    { order: 'PGB-2026-0194', customer: 'Jane D.', date: 'Sept 21, 2026', total: formatCurrency(4250), status: 'Paid' },
-    { order: 'PGB-2026-0191', customer: 'Luis R.', date: 'Sept 20, 2026', total: formatCurrency(2840), status: 'Paid' },
-    { order: 'PGB-2026-0187', customer: 'Sofia M.', date: 'Sept 19, 2026', total: formatCurrency(3105), status: 'Pending' },
-    { order: 'PGB-2026-0185', customer: 'Ariana T.', date: 'Sept 17, 2026', total: formatCurrency(1950), status: 'Paid' },
-  ];
-
-  const purchaseRows = [
-    { po: 'PO-2026-104', supplier: 'Glow Supply Co.', date: 'Sept 18, 2026', total: formatCurrency(22000), status: 'Received' },
-    { po: 'PO-2026-103', supplier: 'Pure Skin Labs', date: 'Sept 12, 2026', total: formatCurrency(18450), status: 'In Transit' },
-    { po: 'PO-2026-102', supplier: 'Aster Beauty', date: 'Sept 09, 2026', total: formatCurrency(14580), status: 'Approved' },
-  ];
-
-  const supplierRows = [
-    { supplier: 'Glow Supply Co.', orders: 18, spend: formatCurrency(148000), rating: '4.8/5' },
-    { supplier: 'Pure Skin Labs', orders: 12, spend: formatCurrency(125500), rating: '4.6/5' },
-    { supplier: 'Aster Beauty', orders: 9, spend: formatCurrency(93120), rating: '4.4/5' },
-  ];
-
-  const customerRows = [
-    { customer: 'Maria D.', segment: 'VIP', orders: 14, spend: formatCurrency(48500), lastOrder: 'Sept 21, 2026' },
-    { customer: 'Alicia P.', segment: 'Regular', orders: 6, spend: formatCurrency(17050), lastOrder: 'Sept 18, 2026' },
-    { customer: 'Nina R.', segment: 'New', orders: 2, spend: formatCurrency(4200), lastOrder: 'Sept 16, 2026' },
-  ];
-
-  const activityRows = [
-    { user: 'Super Admin', action: 'Exported Product Report', time: '10 min ago' },
-    { user: 'Beauty Admin', action: 'Updated inventory for Vitamin C Serum', time: '1 hr ago' },
-    { user: 'Operations', action: 'Reviewed low stock alert', time: '3 hr ago' },
-    { user: 'Sales Admin', action: 'Published the weekly sales snapshot', time: 'Today' },
-  ];
-
   const reportMap: Record<string, { title: string; summary: { label: string; value: string; tone: string }[]; columns: any[]; rows: any[] }> = {
     products: {
       title: 'Product Report',
@@ -1054,12 +1057,66 @@ function getReportData(reportKey: string, products: any[]) {
       ],
       rows: lowStockRows,
     },
+  };
+
+  return reportMap[reportKey] || reportMap.products;
+}
+
+async function fetchReportData(reportKey: string, products: any[]): Promise<{ title: string; summary: { label: string; value: string; tone: string }[]; columns: any[]; rows: any[] }> {
+  const [ordersResult, purchaseOrdersResult, suppliersResult, profilesResult, activityResult] = await Promise.all([
+    supabase.from('orders').select('order_no, created_at, total_amount, payment_status, status, profiles(first_name, last_name)'),
+    supabase.from('purchase_orders').select('po_no, created_at, total_cost, status, suppliers(name)'),
+    supabase.from('suppliers').select('name, status, created_at'),
+    supabase.from('profiles').select('first_name, last_name, email, role, account_status, created_at, document_number').eq('role', 'customer'),
+    supabase.from('user_activity_log').select('action, created_at, details, profiles(first_name, last_name, role)').order('created_at', { ascending: false }).limit(50),
+  ]);
+
+  const salesRows = (ordersResult.data || []).map((row: any) => ({
+    order: row.order_no || row.id,
+    customer: `${row.profiles?.first_name || ''} ${row.profiles?.last_name || ''}`.trim() || 'Customer',
+    date: row.created_at ? new Date(row.created_at).toLocaleDateString() : '—',
+    total: formatCurrency(Number(row.total_amount || 0)),
+    status: row.payment_status === 'Paid' ? 'Paid' : row.status,
+  }));
+
+  const purchaseRows = (purchaseOrdersResult.data || []).map((row: any) => ({
+    po: row.po_no || row.id,
+    supplier: row.suppliers?.name || 'Supplier',
+    date: row.created_at ? new Date(row.created_at).toLocaleDateString() : '—',
+    total: formatCurrency(Number(row.total_cost || 0)),
+    status: row.status,
+  }));
+
+  const supplierRows = (suppliersResult.data || []).map((row: any) => ({
+    supplier: row.name,
+    orders: 0,
+    spend: formatCurrency(0),
+    rating: '—',
+  }));
+
+  const customerRows = (profilesResult.data || []).map((row: any) => ({
+    customer: `${row.first_name || ''} ${row.last_name || ''}`.trim() || 'Customer',
+    segment: 'Regular',
+    orders: 0,
+    spend: formatCurrency(0),
+    lastOrder: row.created_at ? new Date(row.created_at).toLocaleDateString() : '—',
+  }));
+
+  const activityRows = (activityResult.data || []).map((row: any) => ({
+    user: `${row.profiles?.first_name || ''} ${row.profiles?.last_name || ''}`.trim() || row.profiles?.role || 'Unknown',
+    action: row.action,
+    time: row.created_at ? new Date(row.created_at).toLocaleDateString() : '—',
+  }));
+
+  const parseMoney = (val: string) => Number(val.replace(/[₱,]/g, '') || 0);
+
+  const reportMap: Record<string, { title: string; summary: { label: string; value: string; tone: string }[]; columns: any[]; rows: any[] }> = {
     sales: {
       title: 'Sales Report',
       summary: [
-        { label: 'Revenue', value: formatCurrency(12145), tone: 'text-[var(--primary)]' },
-        { label: 'Orders', value: '28', tone: 'text-emerald-600' },
-        { label: 'Avg. Basket', value: formatCurrency(433.75), tone: 'text-blue-600' },
+        { label: 'Revenue', value: formatCurrency(salesRows.reduce((sum, row) => sum + parseMoney(row.total), 0)), tone: 'text-[var(--primary)]' },
+        { label: 'Orders', value: String(salesRows.length), tone: 'text-emerald-600' },
+        { label: 'Avg. Basket', value: salesRows.length ? formatCurrency(salesRows.reduce((sum, row) => sum + parseMoney(row.total), 0) / salesRows.length) : formatCurrency(0), tone: 'text-blue-600' },
       ],
       columns: [
         { key: 'order', label: 'Order' },
@@ -1073,25 +1130,25 @@ function getReportData(reportKey: string, products: any[]) {
     purchase: {
       title: 'Purchase Report',
       summary: [
-        { label: 'Open POs', value: '3', tone: 'text-purple-600' },
-        { label: 'Total Spend', value: formatCurrency(55030), tone: 'text-indigo-600' },
-        { label: 'Received', value: '1', tone: 'text-emerald-600' },
+        { label: 'Open POs', value: String(purchaseRows.filter(r => r.status === 'Pending').length), tone: 'text-purple-600' },
+        { label: 'Total Spend', value: formatCurrency(purchaseRows.reduce((sum, row) => sum + parseMoney(row.total), 0)), tone: 'text-indigo-600' },
+        { label: 'Received', value: String(purchaseRows.filter(r => r.status === 'Received').length), tone: 'text-emerald-600' },
       ],
       columns: [
         { key: 'po', label: 'PO Number' },
         { key: 'supplier', label: 'Supplier' },
         { key: 'date', label: 'Date' },
         { key: 'total', label: 'Order Total' },
-        { key: 'status', label: 'Status', render: (row: any) => <Badge variant={row.status === 'Received' ? 'success' : row.status === 'In Transit' ? 'info' : 'warning'}>{row.status}</Badge> },
+        { key: 'status', label: 'Status', render: (row: any) => <Badge variant={row.status === 'Received' ? 'success' : row.status === 'Shipped' ? 'info' : 'warning'}>{row.status}</Badge> },
       ],
       rows: purchaseRows,
     },
     supplier: {
       title: 'Supplier Report',
       summary: [
-        { label: 'Suppliers', value: '3', tone: 'text-indigo-600' },
-        { label: 'Total Spend', value: formatCurrency(367620), tone: 'text-violet-600' },
-        { label: 'Avg. Rating', value: '4.6/5', tone: 'text-emerald-600' },
+        { label: 'Suppliers', value: String(supplierRows.length), tone: 'text-indigo-600' },
+        { label: 'Total Spend', value: formatCurrency(supplierRows.reduce((sum, row) => sum + parseMoney(row.spend), 0)), tone: 'text-violet-600' },
+        { label: 'Avg. Rating', value: '—', tone: 'text-emerald-600' },
       ],
       columns: [
         { key: 'supplier', label: 'Supplier' },
@@ -1104,9 +1161,9 @@ function getReportData(reportKey: string, products: any[]) {
     customer: {
       title: 'Customer Report',
       summary: [
-        { label: 'Total Customers', value: '3', tone: 'text-teal-600' },
-        { label: 'VIP Customers', value: '1', tone: 'text-rose-600' },
-        { label: 'Avg. Spend', value: formatCurrency(21250), tone: 'text-blue-600' },
+        { label: 'Total Customers', value: String(customerRows.length), tone: 'text-teal-600' },
+        { label: 'VIP Customers', value: String(customerRows.filter(r => r.segment === 'VIP').length), tone: 'text-rose-600' },
+        { label: 'Avg. Spend', value: customerRows.length ? formatCurrency(customerRows.reduce((sum, row) => sum + parseMoney(row.spend), 0) / customerRows.length) : formatCurrency(0), tone: 'text-blue-600' },
       ],
       columns: [
         { key: 'customer', label: 'Customer' },
@@ -1120,9 +1177,9 @@ function getReportData(reportKey: string, products: any[]) {
     activity: {
       title: 'User Activity Report',
       summary: [
-        { label: 'Actions Logged', value: '4', tone: 'text-slate-600' },
-        { label: 'Admins', value: '3', tone: 'text-primary' },
-        { label: 'Recent Export', value: 'Today', tone: 'text-emerald-600' },
+        { label: 'Actions Logged', value: String(activityRows.length), tone: 'text-slate-600' },
+        { label: 'Admins', value: String(new Set(activityRows.map(r => r.user)).size), tone: 'text-primary' },
+        { label: 'Recent Activity', value: activityRows.length ? activityRows[0].time : '—', tone: 'text-emerald-600' },
       ],
       columns: [
         { key: 'user', label: 'User' },
@@ -1133,43 +1190,71 @@ function getReportData(reportKey: string, products: any[]) {
     },
   };
 
-  return reportMap[reportKey] || reportMap.products;
+  return reportMap[reportKey] || reportMap.sales;
 }
 
 export function AdminReports() {
   const { products } = useCatalog();
   const { toasts, add, remove } = useToast();
   const [selectedReport, setSelectedReport] = useState('Product Report');
+  const [activeReport, setActiveReport] = useState<{ title: string; summary: { label: string; value: string; tone: string }[]; columns: any[]; rows: any[] } | null>(null);
+  const [reportLoading, setReportLoading] = useState(false);
+  const [reportError, setReportError] = useState('');
 
-  const activeReport = getReportData(
-    reportTypes.find(report => report.name === selectedReport)?.key || 'products',
-    products,
-  );
+  useEffect(() => {
+    let active = true;
+    const loadReport = async () => {
+      setReportLoading(true);
+      setReportError('');
+      try {
+        const key = reportTypes.find(report => report.name === selectedReport)?.key || 'products';
+        const data = key === 'products' || key === 'inventory' || key === 'low-stock'
+          ? getReportData(key, products)
+          : await fetchReportData(key, products);
+        if (active) setActiveReport(data);
+      } catch (cause) {
+        if (active) setReportError(cause instanceof Error ? cause.message : 'Unable to load report data.');
+      } finally {
+        if (active) setReportLoading(false);
+      }
+    };
+    void loadReport();
+    return () => { active = false; };
+  }, [selectedReport, products]);
 
-  const exportReport = (reportName: string) => {
-    const key = reportTypes.find(report => report.name === reportName)?.key || 'products';
-    const report = getReportData(key, products);
-    const csvRows = [report.columns.map((column: any) => column.label).join(',')];
+  const exportReport = async (reportName: string) => {
+    setReportLoading(true);
+    try {
+      const key = reportTypes.find(report => report.name === reportName)?.key || 'products';
+      const report = key === 'products' || key === 'inventory' || key === 'low-stock'
+        ? getReportData(key, products)
+        : await fetchReportData(key, products);
+      const csvRows = [report.columns.map((column: any) => column.label).join(',')];
 
-    report.rows.forEach((row: any) => {
-      const values = report.columns.map((column: any) => {
-        const value = column.render ? column.render(row) : row[column.key];
-        const plainText = typeof value === 'string' ? value : (value?.props?.children ?? '');
-        return `"${String(plainText).replace(/"/g, '""')}"`;
+      report.rows.forEach((row: any) => {
+        const values = report.columns.map((column: any) => {
+          const value = column.render ? column.render(row) : row[column.key];
+          const plainText = typeof value === 'string' ? value : (value?.props?.children ?? '');
+          return `"${String(plainText).replace(/"/g, '""')}"`;
+        });
+        csvRows.push(values.join(','));
       });
-      csvRows.push(values.join(','));
-    });
 
-    const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${reportName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-    add('success', `${reportName} exported as CSV.`);
+      const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${reportName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      add('success', `${reportName} exported as CSV.`);
+    } catch (cause) {
+      add('error', cause instanceof Error ? cause.message : 'Unable to export report.');
+    } finally {
+      setReportLoading(false);
+    }
   };
 
   return (
@@ -1188,7 +1273,7 @@ export function AdminReports() {
               </div>
               <div className="flex gap-2 mt-auto">
                 <Button size="sm" variant="outline" className="flex-1 text-xs" onClick={() => setSelectedReport(report.name)}>Preview</Button>
-                <Button size="sm" className="flex-1 text-xs" onClick={() => exportReport(report.name)}><FileDown size={12} /> Export</Button>
+                <Button size="sm" className="flex-1 text-xs" onClick={() => void exportReport(report.name)} disabled={reportLoading}><FileDown size={12} /> Export</Button>
               </div>
             </div>
           ))}
@@ -1205,30 +1290,34 @@ export function AdminReports() {
           </div>
         </div>
 
-        <div className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-5">
-          <div className="flex items-center justify-between gap-3 mb-4">
-            <div>
-              <p className="text-xs uppercase tracking-[0.12em] text-[var(--muted-foreground)]">Selected report</p>
-              <h2 className="text-xl font-bold">{activeReport.title}</h2>
-            </div>
-            <Button size="sm" variant="outline" onClick={() => exportReport(selectedReport)}>Export CSV</Button>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5">
-            {activeReport.summary.map((metric: any) => (
-              <div key={metric.label} className="bg-[var(--secondary)] border border-[var(--border)] rounded-[var(--radius-xl)] p-4">
-                <div className={`text-2xl font-bold ${metric.tone}`}>{metric.value}</div>
-                <div className="text-xs uppercase tracking-[0.12em] text-[var(--muted-foreground)] mt-1">{metric.label}</div>
+        {reportLoading && <LoadingState message="Loading report data…" />}
+        {reportError && <p role="alert" className="text-sm text-red-600">{reportError}</p>}
+        {!reportLoading && !reportError && activeReport && (
+          <div className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-5">
+            <div className="flex items-center justify-between gap-3 mb-4">
+              <div>
+                <p className="text-xs uppercase tracking-[0.12em] text-[var(--muted-foreground)]">Selected report</p>
+                <h2 className="text-xl font-bold">{activeReport.title}</h2>
               </div>
-            ))}
-          </div>
+              <Button size="sm" variant="outline" onClick={() => void exportReport(selectedReport)} disabled={reportLoading}>Export CSV</Button>
+            </div>
 
-          <DataTable
-            data={activeReport.rows as any}
-            columns={activeReport.columns}
-            emptyMessage={`No data available for ${activeReport.title}`}
-          />
-        </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5">
+              {activeReport.summary.map((metric: any) => (
+                <div key={metric.label} className="bg-[var(--secondary)] border border-[var(--border)] rounded-[var(--radius-xl)] p-4">
+                  <div className={`text-2xl font-bold ${metric.tone}`}>{metric.value}</div>
+                  <div className="text-xs uppercase tracking-[0.12em] text-[var(--muted-foreground)] mt-1">{metric.label}</div>
+                </div>
+              ))}
+            </div>
+
+            <DataTable
+              data={activeReport.rows as any}
+              columns={activeReport.columns}
+              emptyMessage={`No data available for ${activeReport.title}`}
+            />
+          </div>
+        )}
       </div>
     </AdminSidebar>
   );
@@ -1256,21 +1345,21 @@ async function fetchSupportInquiries() {
   }));
 }
 
-async function saveSupportResponse(inquiryId: string, customer: string, email: string, replyText: string) {
-  if (!isSupabaseConfigured) return;
-
-  const payload = {
-    inquiry_id: inquiryId,
-    customer_name: customer,
-    email,
-    response: replyText,
-    sent_at: new Date().toISOString(),
-  };
-
-  try {
-    await supabase.from('support_responses').insert(payload);
-  } catch {
-    // ignored: response storage is optional if the table is unavailable
+async function sendSupportReply(payload: {
+  inquiry_id: string;
+  reply_text: string;
+  customer_email: string;
+  customer_name: string;
+  subject: string;
+}) {
+  const { error } = await supabase.functions.invoke('send-support-reply', { body: payload });
+  if (error) {
+    const context = 'context' in error ? error.context : undefined;
+    if (context instanceof Response) {
+      const body = await context.clone().json().catch(() => null) as { error?: unknown } | null;
+      if (typeof body?.error === 'string') throw new Error(body.error);
+    }
+    throw new Error(error.message || 'Unable to send support reply.');
   }
 }
 
@@ -1304,7 +1393,9 @@ export function ContactUsReportPage() {
   const sendReply = async () => {
     if (!selectedInquiry) return;
 
-    const nextMessages = messages.map(item => item.id === selectedInquiry.id
+    const subject = `Re: ${selectedInquiry.subject}`;
+
+    setMessages(prev => prev.map(item => item.id === selectedInquiry.id
       ? {
           ...item,
           status: 'Resolved',
@@ -1312,62 +1403,21 @@ export function ContactUsReportPage() {
           sentiment: 'Positive',
           supportReply: replyText,
         }
-      : item);
-
-    setMessages(nextMessages);
-    await saveSupportResponse(selectedInquiry.id, selectedInquiry.customer, selectedInquiry.email, replyText);
-
-    if (isSupabaseConfigured) {
-      try {
-        await supabase.from('support_inquiries').update({
-          status: 'Resolved',
-          sentiment: 'Positive',
-          last_reply: 'Just now',
-          support_reply: replyText,
-        }).eq('inquiry_id', selectedInquiry.id);
-      } catch {
-        // ignore if table is unavailable
-      }
-    }
-
-    const subject = `Re: ${selectedInquiry.subject}`;
-    const body = replyText;
-    const mailto = `mailto:${selectedInquiry.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-    const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(selectedInquiry.email)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      : item));
 
     try {
-      const mailWindow = window.open(mailto, '_blank', 'noopener,noreferrer');
-      if (mailWindow) {
-        setReplyOpen(false);
-        setSelectedInquiry(null);
-        add('success', `Reply prepared for ${selectedInquiry.email}`);
-        return;
-      }
-    } catch {
-      // ignore; fall through to browser-safe Gmail fallback below
-    }
-
-    try {
-      const gmailWindow = window.open(gmailUrl, '_blank', 'noopener,noreferrer');
-      if (gmailWindow) {
-        setReplyOpen(false);
-        setSelectedInquiry(null);
-        add('success', `Reply draft opened in Gmail for ${selectedInquiry.email}`);
-        return;
-      }
-    } catch {
-      // ignore; fall through to clipboard fallback below
-    }
-
-    try {
-      await navigator.clipboard.writeText(`To: ${selectedInquiry.email}\nSubject: ${subject}\n\n${body}`);
+      await sendSupportReply({
+        inquiry_id: selectedInquiry.id,
+        reply_text: replyText,
+        customer_email: selectedInquiry.email,
+        customer_name: selectedInquiry.customer,
+        subject,
+      });
       setReplyOpen(false);
       setSelectedInquiry(null);
-      add('success', `Reply copied to clipboard for ${selectedInquiry.email}. Paste it into Gmail or your email app.`);
-    } catch {
-      setReplyOpen(false);
-      setSelectedInquiry(null);
-      add('success', `Reply prepared for ${selectedInquiry.email}. Open your email client to send it manually.`);
+      add('success', `Reply sent to ${selectedInquiry.email}.`);
+    } catch (cause) {
+      add('error', cause instanceof Error ? cause.message : 'Unable to send reply. Check Brevo configuration.');
     }
   };
 
@@ -1615,7 +1665,62 @@ export function AdminUsers() {
 // ─── Settings ─────────────────────────────────────────────────────────────────
 export function AdminSettings() {
   const [tab, setTab] = useState('General');
+  const [settings, setSettings] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const { toasts, add: addToast, remove } = useToast();
+  const { user } = useAuth();
+
+  const DEFAULT_SETTINGS: Record<string, string> = {
+    store_name: 'P&G Beauty PH',
+    store_email: 'store@pgbeauty.com',
+    currency: 'PHP',
+    timezone: 'Asia/Manila',
+    low_stock_threshold: '20',
+  };
+
+  useEffect(() => {
+    let active = true;
+    void supabase.from('store_settings').select('setting_key, setting_value').then(({ data, error }) => {
+      if (active) {
+        if (error) {
+          console.error('Unable to load settings:', error.message);
+        }
+        const loaded = (data || []).reduce((acc: Record<string, string>, row: any) => {
+          acc[row.setting_key] = row.setting_value;
+          return acc;
+        }, { ...DEFAULT_SETTINGS });
+        setSettings(loaded);
+        setLoading(false);
+      }
+    }).then(undefined, () => {
+      if (active) {
+        setSettings({ ...DEFAULT_SETTINGS });
+        setLoading(false);
+      }
+    });
+    return () => { active = false; };
+  }, []);
+
+  const saveSettings = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      const upserts = Object.entries(settings).map(([key, value]) =>
+        supabase.from('store_settings').upsert(
+          { setting_key: key, setting_value: value, updated_at: new Date().toISOString() },
+          { onConflict: 'setting_key' }
+        )
+      );
+      await Promise.all(upserts);
+      addToast('success', 'Settings saved.');
+    } catch (cause) {
+      addToast('error', cause instanceof Error ? cause.message : 'Unable to save settings.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <AdminSidebar>
       <ToastContainer toasts={toasts} onRemove={remove} />
@@ -1625,12 +1730,37 @@ export function AdminSettings() {
         <div className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-6">
           {tab === 'General' && (
             <div className="flex flex-col gap-5 max-w-lg">
-              <Input label="Store Name" defaultValue="P&G Beauty PH" />
-              <Input label="Store Email" type="email" defaultValue="store@pgbeauty.com" />
-              <Select label="Currency" options={[{ value: 'PHP', label: '₱ Philippine Peso (PHP)' }, { value: 'USD', label: '$ US Dollar (USD)' }]} />
-              <Select label="Time Zone" options={[{ value: 'Asia/Manila', label: 'Asia/Manila (UTC+8)' }]} />
-              <Input label="Low Stock Threshold" type="number" defaultValue="20" hint="Alert when product stock falls below this number" />
-              <Button onClick={() => addToast('success', 'Settings saved successfully!')}>Save Settings</Button>
+              <Input
+                label="Store Name"
+                value={settings.store_name || DEFAULT_SETTINGS.store_name}
+                onChange={e => setSettings({ ...settings, store_name: e.target.value })}
+              />
+              <Input
+                label="Store Email"
+                type="email"
+                value={settings.store_email || DEFAULT_SETTINGS.store_email}
+                onChange={e => setSettings({ ...settings, store_email: e.target.value })}
+              />
+              <Select
+                label="Currency"
+                value={settings.currency || DEFAULT_SETTINGS.currency}
+                onChange={e => setSettings({ ...settings, currency: e.target.value })}
+                options={[{ value: 'PHP', label: '₱ Philippine Peso (PHP)' }, { value: 'USD', label: '$ US Dollar (USD)' }]}
+              />
+              <Select
+                label="Time Zone"
+                value={settings.timezone || DEFAULT_SETTINGS.timezone}
+                onChange={e => setSettings({ ...settings, timezone: e.target.value })}
+                options={[{ value: 'Asia/Manila', label: 'Asia/Manila (UTC+8)' }]}
+              />
+              <Input
+                label="Low Stock Threshold"
+                type="number"
+                value={settings.low_stock_threshold || DEFAULT_SETTINGS.low_stock_threshold}
+                onChange={e => setSettings({ ...settings, low_stock_threshold: e.target.value })}
+                hint="Alert when product stock falls below this number"
+              />
+              <Button disabled={saving || loading} onClick={() => void saveSettings()} loading={saving}>Save Settings</Button>
             </div>
           )}
           {tab === 'Notifications' && (

@@ -344,6 +344,12 @@ erDiagram
         timestamptz created_at
     }
 
+    STORE_SETTINGS {
+        text setting_key PK
+        text setting_value
+        timestamptz updated_at
+    }
+
     ROLE_PERMISSIONS {
         text role PK "value of profiles.role, not an FK"
         text module PK
@@ -565,11 +571,11 @@ Table cart_items {
   product_id uuid [not null, ref: > products.product_id]
   variant_id uuid [ref: > product_variants.variant_id]
   quantity integer [not null]
+  updated_at timestamptz [not null, default: `now()`]
 
   indexes {
-    (user_id, product_id, coalesce(variant_id, "00000000-0000-0000-0000-000000000000")) [unique, name: 'cart_items_user_product_variant_key']
+    (user_id, product_id, `coalesce(variant_id, '00000000-0000-0000-0000-000000000000'::uuid)`) [unique, name: 'cart_items_user_product_variant_key']
   }
-  updated_at timestamptz [not null, default: `now()`]
 }
 
 Table wishlist_items {
@@ -642,6 +648,14 @@ Table role_permissions {
   created_at timestamptz [not null, default: `now()`]
 
   Note: 'RBAC grant matrix - single source of truth for has_permission()/get_my_permissions(). RLS enabled with NO policies (nobody reads it directly; only the security-definer functions do).'
+}
+
+Table store_settings {
+  setting_key text [pk]
+  setting_value text [not null]
+  updated_at timestamptz [not null, default: `now()`]
+
+  Note: 'System configuration key/value store. Populated by the Admin Settings page. Seeded with store_name, store_email, currency, timezone, low_stock_threshold.'
 }
 ```
 
@@ -812,6 +826,7 @@ All 25 tables, 4 views, and every RPC/Edge Function the app calls are defined in
 | 23 | `support_responses` | Support agent replies | ✅ Defined |
 | 24 | `product_reviews` | Product reviews via `submit_product_review` RPC | ✅ Defined |
 | 25 | `role_permissions` | Not queried directly — read only by `has_permission()` (every RLS policy) and `get_my_permissions()` (AuthContext) | ✅ Defined + seeded (32 grants) |
+| 26 | `store_settings` | Admin Settings page persists store name, email, currency, timezone, low stock threshold; Recommendations page persists endpoint config | ✅ Defined + seeded (5 defaults) |
 
 ### Views used by the app (all 3 present in schema)
 
@@ -864,6 +879,9 @@ All 25 tables, 4 views, and every RPC/Edge Function the app calls are defined in
 | # | Function | Caller | Tables touched |
 |---|----------|--------|----------------|
 | 1 | `manage-user` | `src/lib/adminData.ts` (`manageUser`) | `profiles`, `user_activity_log`, `auth.users` |
+| 2 | `send-support-reply` | `src/pages/admin/AdminPages.tsx` (`ContactUsReportPage.sendReply`) | `support_inquiries`, `support_responses` |
+
+**Note:** `send-support-reply` requires `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME`, and `SUPABASE_SERVICE_ROLE_KEY` environment variables set in the Supabase Dashboard → Edge Functions → Environment variables. It sends support inquiry replies via Brevo SMTP and records them in `support_responses` + updates `support_inquiries` status to `Resolved`.
 
 ### Storage bucket used by the app
 
