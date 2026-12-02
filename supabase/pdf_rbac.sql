@@ -368,13 +368,13 @@ $$;
 
 create policy profiles_select on public.profiles for select to authenticated
 using (
-  id = auth.uid()
+  user_id = auth.uid()
   or public.is_admin()
   or (role = 'customer' and public.has_permission('customers', 'view'))
 );
 create policy profiles_owner_update on public.profiles for update to authenticated
-using (id = auth.uid() and public.is_customer())
-with check (id = auth.uid() and public.is_customer());
+using (user_id = auth.uid() and public.is_customer())
+with check (user_id = auth.uid() and public.is_customer());
 
 create policy public_active_products on public.products for select
 using (status = 'Active' or public.has_permission('products', 'view'));
