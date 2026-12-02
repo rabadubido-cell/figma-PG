@@ -293,11 +293,11 @@ begin
   if not public.has_permission('inventory', 'manage') then raise exception 'Inventory access required'; end if;
   if p_movement_type not in ('Stock In', 'Stock Out') then raise exception 'Invalid movement type'; end if;
   if p_quantity is null or p_quantity <= 0 then raise exception 'Quantity must be greater than zero'; end if;
-  select * into v_inventory from public.inventory where id = p_inventory_id for update;
+  select * into v_inventory from public.inventory where inventory_id = p_inventory_id for update;
   if not found then raise exception 'Inventory row not found'; end if;
   v_next_stock := case when p_movement_type = 'Stock In' then v_inventory.stock_quantity + p_quantity else v_inventory.stock_quantity - p_quantity end;
   if v_next_stock < 0 then raise exception 'Insufficient stock'; end if;
-  update public.inventory set stock_quantity = v_next_stock, updated_at = now() where id = p_inventory_id;
+  update public.inventory set stock_quantity = v_next_stock, updated_at = now() where inventory_id = p_inventory_id;
   insert into public.inventory_movements (variant_id, movement_type, quantity, reference, notes, created_by)
   values (v_inventory.variant_id, p_movement_type, p_quantity, p_reference, p_notes, auth.uid())
   returning * into v_movement;
@@ -417,18 +417,18 @@ with check (user_id = auth.uid() and public.is_customer());
 create policy orders_admin_update on public.orders for update to authenticated
 using (public.has_permission('sales', 'manage')) with check (public.has_permission('sales', 'manage'));
 create policy order_items_select on public.order_items for select to authenticated
-using (exists (select 1 from public.orders o where o.id = order_id and ((o.user_id = auth.uid() and public.is_customer()) or public.has_permission('sales', 'view'))));
+using (exists (select 1 from public.orders o where o.order_id = order_id and ((o.user_id = auth.uid() and public.is_customer()) or public.has_permission('sales', 'view'))));
 create policy order_items_customer_insert on public.order_items for insert to authenticated
-with check (exists (select 1 from public.orders o where o.id = order_id and o.user_id = auth.uid() and public.is_customer()));
+with check (exists (select 1 from public.orders o where o.order_id = order_id and o.user_id = auth.uid() and public.is_customer()));
 
 create policy payments_select on public.payments for select to authenticated
-using (exists (select 1 from public.orders o where o.id = order_id and ((o.user_id = auth.uid() and public.is_customer()) or public.has_permission('sales', 'view'))));
+using (exists (select 1 from public.orders o where o.order_id = order_id and ((o.user_id = auth.uid() and public.is_customer()) or public.has_permission('sales', 'view'))));
 create policy payments_write on public.payments for all to authenticated
 using (public.has_permission('sales', 'manage')) with check (public.has_permission('sales', 'manage'));
 create policy inventory_movements_select on public.inventory_movements for select to authenticated
 using (public.has_permission('inventory', 'view'));
 create policy inventory_movements_insert on public.inventory_movements for insert to authenticated
-with check ((public.has_permission('inventory', 'manage')) or (order_id is not null and exists (select 1 from public.orders o where o.id = order_id and o.user_id = auth.uid() and public.is_customer())));
+with check ((public.has_permission('inventory', 'manage')) or (order_id is not null and exists (select 1 from public.orders o where o.order_id = order_id and o.user_id = auth.uid() and public.is_customer())));
 
 create policy recommendation_rules_select on public.recommendation_rules for select using (is_active or public.has_permission('recommendations', 'view'));
 create policy recommendation_rules_manage on public.recommendation_rules for all to authenticated
@@ -467,7 +467,7 @@ with check (user_id = auth.uid() and public.is_customer());
 create policy support_inquiries_respond on public.support_inquiries for update to authenticated
 using (public.has_permission('support', 'respond')) with check (public.has_permission('support', 'respond'));
 create policy support_responses_select on public.support_responses for select to authenticated
-using (public.has_permission('support', 'view') or exists (select 1 from public.support_inquiries i where i.id = inquiry_id and i.user_id = auth.uid() and public.is_customer()));
+using (public.has_permission('support', 'view') or exists (select 1 from public.support_inquiries i where i.inquiry_id = inquiry_id and i.user_id = auth.uid() and public.is_customer()));
 create policy support_responses_insert on public.support_responses for insert to authenticated
 with check (public.has_permission('support', 'respond'));
 
@@ -538,12 +538,12 @@ begin
     if v_inventory.stock_quantity < v_quantity then raise exception 'Insufficient stock'; end if;
 
     insert into public.order_items (order_id, variant_id, quantity, price_at_purchase)
-    values (v_order.id, v_variant_id, v_quantity, (v_item ->> 'price_at_purchase')::numeric);
-    update public.inventory set stock_quantity = stock_quantity - v_quantity, updated_at = now() where id = v_inventory.id;
+    values (v_order.order_id, v_variant_id, v_quantity, (v_item ->> 'price_at_purchase')::numeric);
+    update public.inventory set stock_quantity = stock_quantity - v_quantity, updated_at = now() where inventory_id = v_inventory.inventory_id;
     insert into public.inventory_movements (variant_id, movement_type, quantity, reference, order_id)
-    values (v_variant_id, 'Stock Out', v_quantity, v_order.id::text, v_order.id);
+    values (v_variant_id, 'Stock Out', v_quantity, v_order.order_id::text, v_order.order_id);
 
-    select product_id into v_product_id from public.product_variants where id = v_variant_id;
+    select product_id into v_product_id from public.product_variants where variant_id = v_variant_id;
     select recommendation_id into v_recommendation_id
     from public.customer_product_interactions
     where user_id = p_user_id and product_id = v_product_id
@@ -554,7 +554,7 @@ begin
   end loop;
 
   insert into public.payments (order_id, provider, status, amount)
-  values (v_order.id, case when p_payment_method = 'cash_on_delivery' then 'Cash on Delivery' else 'Stripe' end, 'Pending', p_total_amount);
+  values (v_order.order_id, case when p_payment_method = 'cash_on_delivery' then 'Cash on Delivery' else 'Stripe' end, 'Pending', p_total_amount);
   return v_order;
 end;
 $$;
@@ -575,13 +575,13 @@ left join lateral (
   select sum(oi.quantity)::integer as units_sold,
     sum(oi.quantity * oi.price_at_purchase) as revenue
   from public.product_variants v
-  join public.order_items oi on oi.variant_id = v.id
-  join public.orders o on o.id = oi.order_id
+  join public.order_items oi on oi.variant_id = v.variant_id
+  join public.orders o on o.order_id = oi.order_id
   where v.product_id = p.product_id and o.status <> 'Cancelled'
 ) s on true
 left join lateral (
   select sum(inv.stock_quantity)::integer as stock, min(inv.reorder_level)::integer as reorder_level
-  from public.product_variants v join public.inventory inv on inv.variant_id = v.id
+  from public.product_variants v join public.inventory inv on inv.variant_id = v.variant_id
   where v.product_id = p.product_id
 ) i on true;
 
@@ -598,8 +598,8 @@ select p.product_id, p.name, p.created_at from public.products p
 where p.created_at < now() - interval '30 days'
 and not exists (
   select 1 from public.order_items oi
-  join public.product_variants v on v.id = oi.variant_id
-  join public.orders o on o.id = oi.order_id
+  join public.product_variants v on v.variant_id = oi.variant_id
+  join public.orders o on o.order_id = oi.order_id
   where v.product_id = p.product_id and o.created_at >= now() - interval '30 days' and o.status <> 'Cancelled'
 );
 grant select on public.product_sales, public.sales_by_month, public.underperforming_products to authenticated;
