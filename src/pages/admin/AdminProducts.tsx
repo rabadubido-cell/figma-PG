@@ -629,7 +629,7 @@ export default function AdminProducts() {
           update.images = [];
         }
 
-        const { error } = await supabase.from('products').update(update).eq('product_id', editId).select('id:product_id').single();
+        const { error } = await supabase.from('products').update(update).eq('product_id', editId).select('product_id').single();
         if (error) throw error;
         productReferencesImages = true;
 
@@ -696,7 +696,7 @@ export default function AdminProducts() {
           description: form.description,
           tags,
           status: form.status,
-        }).select('id:product_id').single();
+        }).select('product_id').single();
 
         if (error) throw error;
         if (!product) throw new Error('Product was not returned after saving.');
@@ -782,7 +782,7 @@ export default function AdminProducts() {
     const archivedProduct = productList.find(product => product.id === permanentDeleteId);
     const { data: variantRows, error: variantError } = await supabase
       .from('product_variants')
-      .select('images')
+      .select('variant_id, images')
       .eq('product_id', permanentDeleteId);
     if (variantError) {
       addToast('error', `Unable to load variant photos before deletion: ${variantError.message}`);
@@ -790,6 +790,23 @@ export default function AdminProducts() {
     }
     const variantImages = ((variantRows || []) as { images?: string[] | null }[])
       .flatMap(row => row.images || []);
+    const variantIds = ((variantRows || []) as { variant_id: string }[]).map(v => v.variant_id);
+
+    // Delete dependent rows first so FK constraints don't block product deletion.
+    // Delete in child-to-parent order to avoid FK violations.
+    if (variantIds.length > 0) {
+      await supabase.from('inventory_movements').delete().in('variant_id', variantIds);
+      await supabase.from('order_items').delete().in('variant_id', variantIds);
+      await supabase.from('purchase_order_items').delete().in('variant_id', variantIds);
+      await supabase.from('cart_items').delete().in('variant_id', variantIds);
+      await supabase.from('inventory').delete().in('variant_id', variantIds);
+      await supabase.from('product_variants').delete().in('product_id', permanentDeleteId);
+    }
+    await supabase.from('wishlist_items').delete().eq('product_id', permanentDeleteId);
+    await supabase.from('product_reviews').delete().eq('product_id', permanentDeleteId);
+    await supabase.from('customer_product_interactions').delete().eq('product_id', permanentDeleteId);
+    await supabase.from('recommendations').delete().eq('product_id', permanentDeleteId);
+
     const imagePaths = [...new Set([archivedProduct?.image, ...(archivedProduct?.images || []), ...variantImages]
       .filter((image): image is string => Boolean(image))
       .map(getProductImageStoragePath)
@@ -1290,7 +1307,7 @@ export default function AdminProducts() {
         </Modal>
 
         <Modal open={!!permanentDeleteId} onClose={() => setPermanentDeleteId(null)} title="Delete Product Permanently" size="sm">
-          <p className="text-sm text-[var(--muted-foreground)] mb-6">This permanently deletes the product and cannot be undone. Products referenced by purchase or order history cannot be deleted.</p>
+          <p className="text-sm text-[var(--muted-foreground)] mb-6">This permanently deletes the product, all its variants, and related order/purchase history. This cannot be undone.</p>
           <div className="flex gap-3">
             <Button variant="outline" onClick={() => setPermanentDeleteId(null)} className="flex-1">Cancel</Button>
             <Button variant="danger" onClick={permanentlyDeleteProduct} className="flex-1">Delete Permanently</Button>
