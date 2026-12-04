@@ -493,14 +493,14 @@ export default function AdminProducts() {
           additional_price: additionalPrice,
           supplier_price: supplierCostFromListing(Number(vi.price)),
           expiry_date: vi.expiryDate || null,
-        }).select('id:variant_id').single();
+        }).select('variant_id').single();
         if (error) throw new Error(`Unable to add variant "${vi.name}": ${error.message}`);
 
         // Keep the new id on the row so its photos can be uploaded right after.
-        vi.variantId = variant.id;
+        vi.variantId = variant.variant_id;
 
         const { error: inventoryError } = await supabase.from('inventory')
-          .insert({ variant_id: variant.id, stock_quantity: Number(vi.stock) });
+          .insert({ variant_id: variant.variant_id, stock_quantity: Number(vi.stock) });
         if (inventoryError) throw new Error(`Unable to add stock for "${vi.name}": ${inventoryError.message}`);
       }
     }
@@ -701,7 +701,7 @@ export default function AdminProducts() {
         if (error) throw error;
         if (!product) throw new Error('Product was not returned after saving.');
         productReferencesImages = true;
-        savedProductId = product.id;
+        savedProductId = product.product_id;
 
         // Create variants and inventory rows for each variant. The variant price
         // is stored as additional_price on top of the product base price, so
@@ -709,20 +709,20 @@ export default function AdminProducts() {
         for (let i = 0; i < rows.length; i++) {
           const vi = rows[i];
           const { data: variant, error: variantError } = await supabase.from('product_variants').insert({
-            product_id: product.id,
+            product_id: product.product_id,
             sku: `${vi.name.toUpperCase().replace(/\s+/g, '-')}-${crypto.randomUUID().slice(0, 8)}`,
             size: vi.name,
             additional_price: Number(vi.price) - basePrice,
             supplier_price: supplierCostFromListing(Number(vi.price)),
             expiry_date: vi.expiryDate || null,
-          }).select('id:variant_id').single();
+          }).select('variant_id').single();
           if (variantError) throw new Error(variantError.message);
           if (!variant) throw new Error(`Variant ${i + 1} was not returned after saving.`);
 
           // Keep the new id on the row so its photos can be uploaded right after.
-          vi.variantId = variant.id;
+          vi.variantId = variant.variant_id;
 
-          const { error: inventoryError } = await supabase.from('inventory').insert({ variant_id: variant.id, stock_quantity: Number(vi.stock) });
+          const { error: inventoryError } = await supabase.from('inventory').insert({ variant_id: variant.variant_id, stock_quantity: Number(vi.stock) });
           if (inventoryError) throw new Error(inventoryError.message);
         }
 
