@@ -800,7 +800,7 @@ export default function AdminProducts() {
       await supabase.from('purchase_order_items').delete().in('variant_id', variantIds);
       await supabase.from('cart_items').delete().in('variant_id', variantIds);
       await supabase.from('inventory').delete().in('variant_id', variantIds);
-      await supabase.from('product_variants').delete().in('product_id', permanentDeleteId);
+      await supabase.from('product_variants').delete().eq('product_id', permanentDeleteId);
     }
     await supabase.from('wishlist_items').delete().eq('product_id', permanentDeleteId);
     await supabase.from('product_reviews').delete().eq('product_id', permanentDeleteId);
