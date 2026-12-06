@@ -259,7 +259,7 @@ const answer = answers[steps.findIndex((s) => s.id === current.id)];
         <h1 className="font-display text-4xl mb-3">Your Profile is Ready!</h1>
         <p className="text-[var(--muted-foreground)] mb-8">We've analyzed your beauty profile and curated personalized product recommendations just for you.</p>
 
-        <div className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-5 mb-6 text-left">
+        <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-5 mb-6 text-left">
           {filteredSteps.map((s) => {
             const index = steps.findIndex((step) => step.id === s.id);
             return (
@@ -280,7 +280,7 @@ const answer = answers[steps.findIndex((s) => s.id === current.id)];
           })}
         </div>
 
-        <div className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-5 mb-8 text-left">
+        <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-5 mb-8 text-left">
           <label className="block text-sm font-medium text-[var(--foreground)] mb-2">Anything else we should know?</label>
           <textarea
             value={additionalConcern}
@@ -290,7 +290,7 @@ const answer = answers[steps.findIndex((s) => s.id === current.id)];
           />
         </div>
 
-        {profileSaveError && <p role="alert" className="mb-4 text-sm text-red-600">{profileSaveError}</p>}
+        {profileSaveError && <p role="alert" className="mb-4 text-sm text-[var(--danger-fg)]">{profileSaveError}</p>}
         <Button size="lg" loading={savingProfile} onClick={() => void persistQuizProfile()}>
           View My Recommendations <ArrowRight size={16} />
         </Button>
@@ -324,7 +324,7 @@ const answer = answers[steps.findIndex((s) => s.id === current.id)];
               <button
                 key={opt.label}
                 onClick={() => toggleOption(opt.label)}
-                className={`relative text-left p-4 rounded-[var(--radius-xl)] border-2 transition-all ${isSelected(opt.label) ? 'border-[var(--primary)] bg-[var(--rose-light)]' : 'border-[var(--border)] bg-white hover:border-[var(--primary)]/40 hover:bg-[var(--secondary)]'}`}
+                 className={`relative text-left p-4 rounded-[var(--radius-xl)] border-2 transition-all ${isSelected(opt.label) ? 'border-[var(--primary)] bg-[var(--rose-light)]' : 'border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]/40 hover:bg-[var(--secondary)]'}`}
               >
                 {isSelected(opt.label) && (
                   <div className="absolute top-2 right-2 w-5 h-5 rounded-full bg-[var(--primary)] flex items-center justify-center">

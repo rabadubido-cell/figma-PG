@@ -9,6 +9,7 @@ import { useCart } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
 import { useCatalog } from '../../context/CatalogContext';
 import CustomerNav from '../../components/CustomerNav';
+import { useTheme } from '../../context/ThemeContext';
 import { useToast, ToastContainer } from '../../components/ui';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase';
 import { safeImage } from '../../lib/image';
@@ -60,7 +61,7 @@ export function LoginPage() {
           </div>
           <p className="text-[var(--muted-foreground)] text-sm mb-8">Sign in to your account</p>
           {error && (
-            <div className="mb-4 px-4 py-3 bg-red-50 border border-red-200 rounded-[var(--radius)] text-sm text-red-700 flex items-center gap-2">
+            <div className="mb-4 px-4 py-3 bg-[var(--danger-bg)] border border-[var(--danger-fg)] rounded-[var(--radius)] text-sm text-[var(--danger-fg)] flex items-center gap-2">
               <X size={14} className="flex-shrink-0" />{error}
             </div>
           )}
@@ -73,7 +74,7 @@ export function LoginPage() {
                 <button type="button" onClick={() => setShowPw(s => !s)} className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--muted-foreground)]">{showPw ? <EyeOff size={15} /> : <Eye size={15} />}</button>
               </div>
             </div>
-            <div className="flex justify-end"><Link to="/forgot-password" className="text-xs text-[#B5697A] hover:underline">Forgot password?</Link></div>
+            <div className="flex justify-end"><Link to="/forgot-password" className="text-xs text-[var(--primary)] hover:underline">Forgot password?</Link></div>
             <Button type="submit" size="lg" className="w-full" loading={loading}>Sign In</Button>
             <div className="relative flex items-center gap-3 py-1">
               <div className="h-px flex-1 bg-border" />
@@ -141,7 +142,7 @@ export function RegisterPage() {
         </div>
         <p className="text-[var(--muted-foreground)] text-sm mb-8">Get personalized beauty recommendations</p>
         {error && (
-          <div className="mb-4 px-4 py-3 bg-red-50 border border-red-200 rounded-[var(--radius)] text-sm text-red-700 flex items-center gap-2">
+          <div className="mb-4 px-4 py-3 bg-[var(--danger-bg)] border border-[var(--danger-fg)] rounded-[var(--radius)] text-sm text-[var(--danger-fg)] flex items-center gap-2">
             <X size={14} className="flex-shrink-0" />{error}
           </div>
         )}
@@ -241,7 +242,7 @@ export function AccountPage({ initialSection = 'profile' }: { initialSection?: A
         <h1 className="font-display text-3xl mb-8">My Account</h1>
         <div className="flex flex-col gap-6 md:flex-row">
           <aside className="md:w-56 flex-shrink-0">
-            <div className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-4">
+            <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-4">
               <div className="flex items-center gap-3 mb-4 px-2">
                 <div className="w-10 h-10 rounded-full bg-[var(--primary)]/20 flex items-center justify-center text-sm font-bold text-[var(--primary)]">
                   {user?.initials || 'U'}
@@ -257,7 +258,7 @@ export function AccountPage({ initialSection = 'profile' }: { initialSection?: A
                     {item.icon}{item.label}
                   </button>
                 ))}
-                <button onClick={handleLogout} className="flex items-center gap-2.5 px-3 py-2.5 rounded-[var(--radius)] text-sm font-medium text-red-500 hover:bg-red-50 transition-all mt-2">
+                <button onClick={handleLogout} className="flex items-center gap-2.5 px-3 py-2.5 rounded-[var(--radius)] text-sm font-medium text-[var(--danger-fg)] hover:bg-[var(--danger-bg)] transition-all mt-2">
                   <LogOut size={16} />Sign Out
                 </button>
               </nav>
@@ -344,10 +345,10 @@ function TicketsSection() {
   }, [user?.id, user?.email]);
 
   return (
-    <div className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-6">
+    <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-6">
       <h2 className="font-semibold mb-5">Support Tickets</h2>
       {loading && <LoadingState message="Hang tight, loading your support tickets…" />}
-      {!loading && error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      {!loading && error && <p role="alert" className="text-sm text-[var(--danger-fg)]">{error}</p>}
       {!loading && !error && tickets.length === 0 && (
         <p className="text-sm text-[var(--muted-foreground)]">You haven't sent any support tickets yet.</p>
       )}
@@ -434,7 +435,7 @@ function ProfileSection({ user, updateUser, addToast }: any) {
   };
 
   return (
-    <div className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-6">
+    <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-6">
       <h2 className="font-semibold mb-5">Profile Information</h2>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Input label="First Name" value={form.firstName} onChange={set('firstName')} />
@@ -444,15 +445,15 @@ function ProfileSection({ user, updateUser, addToast }: any) {
         <div className="sm:col-span-2">
           <label className="text-sm font-medium block mb-1.5">Birthday</label>
           <div className="grid grid-cols-3 gap-2">
-            <select aria-label="Birth month" value={birthdayMonth} onChange={event => updateBirthday('month', event.target.value)} className="w-full rounded-[var(--radius)] border border-[var(--border)] bg-white px-3 py-2 text-sm">
+            <select aria-label="Birth month" value={birthdayMonth} onChange={event => updateBirthday('month', event.target.value)} className="w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm">
               <option value="">Month</option>
               {Array.from({ length: 12 }, (_, index) => { const value = String(index + 1).padStart(2, '0'); return <option key={value} value={value}>{new Date(2000, index).toLocaleString('en', { month: 'long' })}</option>; })}
             </select>
-            <select aria-label="Birth day" value={birthdayDay} onChange={event => updateBirthday('day', event.target.value)} className="w-full rounded-[var(--radius)] border border-[var(--border)] bg-white px-3 py-2 text-sm">
+            <select aria-label="Birth day" value={birthdayDay} onChange={event => updateBirthday('day', event.target.value)} className="w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm">
               <option value="">Day</option>
               {Array.from({ length: dayCount }, (_, index) => { const value = String(index + 1).padStart(2, '0'); return <option key={value} value={value}>{index + 1}</option>; })}
             </select>
-            <select aria-label="Birth year" value={birthdayYear} onChange={event => updateBirthday('year', event.target.value)} className="w-full rounded-[var(--radius)] border border-[var(--border)] bg-white px-3 py-2 text-sm">
+            <select aria-label="Birth year" value={birthdayYear} onChange={event => updateBirthday('year', event.target.value)} className="w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm">
               <option value="">Year</option>
               {years.map(year => <option key={year} value={year}>{year}</option>)}
             </select>
@@ -478,7 +479,7 @@ function OrdersSection({ addToast }: { addToast: (t: any, m: string) => void }) 
   const trackingSteps = ['Order Placed', 'Processing', 'Shipped', 'Out for Delivery', 'Delivered'];
 
   return (
-    <div className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-6">
+    <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-6">
       <h2 className="font-semibold mb-5">My Orders</h2>
       {orders.length === 0 && <p className="text-sm text-[var(--muted-foreground)]">No orders yet.</p>}
       <div className="flex flex-col gap-4">
@@ -539,7 +540,7 @@ function WishlistSection() {
   const wishedProducts = products.filter(p => wishlist.includes(p.id));
 
   if (wishedProducts.length === 0) return (
-    <div className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-6 text-center py-16">
+    <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-6 text-center py-16">
       <Heart size={44} className="mx-auto text-[var(--muted-foreground)] opacity-20 mb-4" />
       <h3 className="font-semibold mb-1">Your wishlist is empty</h3>
       <p className="text-sm text-[var(--muted-foreground)] mb-4">Save products you love by clicking the heart icon.</p>
@@ -548,14 +549,14 @@ function WishlistSection() {
   );
 
   return (
-    <div className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-6">
+    <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-6">
       <h2 className="font-semibold mb-5">Wishlist <span className="text-[var(--muted-foreground)] font-normal text-sm">({wishedProducts.length})</span></h2>
       <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
         {wishedProducts.map(p => (
           <div key={p.id} className="group border border-[var(--border)] rounded-[var(--radius-lg)] overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-md">
             <div className="relative aspect-square bg-[var(--secondary)] overflow-hidden">
               <img src={safeImage(p.image, p.name)} alt={p.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-              <button onClick={() => toggleWishlist(p.id)} className="absolute top-2 right-2 w-7 h-7 rounded-full bg-white/90 flex items-center justify-center shadow-sm">
+              <button onClick={() => toggleWishlist(p.id)} className="absolute top-2 right-2 w-7 h-7 rounded-full bg-[var(--card)]/90 flex items-center justify-center shadow-sm">
                 <Heart size={14} fill="currentColor" className="text-[var(--primary)]" />
               </button>
             </div>
@@ -651,7 +652,7 @@ function AddressesSection({ addToast }: any) {
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm(p => ({ ...p, [k]: e.target.value }));
 
   return (
-    <div className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-6">
+    <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-6">
       <div className="flex items-center justify-between mb-5">
         <h2 className="font-semibold">Delivery Addresses</h2>
         <Button size="sm" onClick={openAdd}><Plus size={14} /> Add Address</Button>
@@ -672,7 +673,7 @@ function AddressesSection({ addToast }: any) {
               <Button size="sm" variant="ghost" onClick={() => openEdit(addr)} className="text-xs"><Edit2 size={12} /> Edit</Button>
               {!addr.isDefault && <Button size="sm" variant="ghost" onClick={() => setDefault(addr.id)} className="text-xs">Set as Default</Button>}
               {!addr.isDefault && (
-                <Button size="sm" variant="ghost" onClick={() => remove(addr.id)} className="text-xs text-red-500 hover:bg-red-50">
+                <Button size="sm" variant="ghost" onClick={() => remove(addr.id)} className="text-xs text-[var(--danger-fg)] hover:bg-[var(--danger-bg)]">
                   <Trash2 size={12} /> Remove
                 </Button>
               )}
@@ -690,7 +691,7 @@ function AddressesSection({ addToast }: any) {
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1">
             <label className="text-sm font-medium">Label</label>
-            <select value={form.label} onChange={set('label')} className="w-full rounded-[var(--radius)] border border-[var(--border)] bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ring)]">
+            <select value={form.label} onChange={set('label')} className="w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ring)]">
               {['Home', 'Office', 'Other'].map(l => <option key={l}>{l}</option>)}
             </select>
           </div>
@@ -741,6 +742,7 @@ function persistPaymentMethods(methods: PaymentMethod[]) {
 
 function PaymentSection({ addToast }: any) {
   const { user } = useAuth();
+  const { resolvedTheme } = useTheme();
   const [methods, setMethods] = useState<PaymentMethod[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingMethod, setEditingMethod] = useState<PaymentMethod | null>(null);
@@ -766,10 +768,10 @@ function PaymentSection({ addToast }: any) {
     gcash: '💙', paymaya: '💚', credit: '💳', debit: '🏧'
   };
   const paymentColors: Record<PaymentType, string> = {
-    gcash: 'bg-blue-50 text-blue-600 border-blue-200',
-    paymaya: 'bg-green-50 text-green-700 border-green-200',
+    gcash: resolvedTheme === 'dark' ? 'bg-blue-900/20 text-blue-400 border-blue-500/30' : 'bg-blue-50 text-blue-600 border-blue-200',
+    paymaya: resolvedTheme === 'dark' ? 'bg-green-900/20 text-green-400 border-green-500/30' : 'bg-green-50 text-green-700 border-green-200',
     credit: 'bg-[var(--rose-light)] text-[var(--primary)] border-[var(--primary)]/20',
-    debit: 'bg-slate-50 text-slate-600 border-slate-200',
+    debit: 'bg-[var(--muted)] text-[var(--muted-foreground)] border-[var(--border)]',
   };
 
   const openAdd = () => {
@@ -859,7 +861,7 @@ function PaymentSection({ addToast }: any) {
   };
 
   return (
-    <div className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-6">
+    <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-6">
       <div className="flex items-center justify-between mb-5">
         <h2 className="font-semibold">Payment Methods</h2>
         <Button size="sm" onClick={openAdd}><Plus size={14} /> Add Method</Button>
@@ -880,7 +882,7 @@ function PaymentSection({ addToast }: any) {
             <div className="flex gap-2 mt-3">
               {!m.isDefault && <Button size="sm" variant="ghost" onClick={() => setDefault(m.id)} className="text-xs">Set as Default</Button>}
               <Button size="sm" variant="ghost" onClick={() => openEdit(m)} className="text-xs"><Edit2 size={12} /> Edit</Button>
-              <Button size="sm" variant="ghost" onClick={() => remove(m.id)} className="text-xs text-red-500 hover:bg-red-50"><Trash2 size={12} /> Remove</Button>
+              <Button size="sm" variant="ghost" onClick={() => remove(m.id)} className="text-xs text-[var(--danger-fg)] hover:bg-[var(--danger-bg)]"><Trash2 size={12} /> Remove</Button>
             </div>
           </div>
         ))}
@@ -915,7 +917,7 @@ function PaymentSection({ addToast }: any) {
           {/* Form based on type */}
           {(addType === 'gcash' || addType === 'paymaya') && (
             <>
-              <div className={`p-3 rounded-[var(--radius)] border flex items-center gap-2 text-sm ${addType === 'gcash' ? 'bg-blue-50 border-blue-200 text-blue-700' : 'bg-green-50 border-green-200 text-green-700'}`}>
+              <div className={`p-3 rounded-[var(--radius)] border flex items-center gap-2 text-sm ${addType === 'gcash' ? (resolvedTheme === 'dark' ? 'bg-blue-900/20 border-blue-500/30 text-blue-400' : 'bg-blue-50 border-blue-200 text-blue-700') : (resolvedTheme === 'dark' ? 'bg-green-900/20 border-green-500/30 text-green-400' : 'bg-green-50 border-green-200 text-green-700')}`}>
                 <Smartphone size={14} />
                 Link your {addType === 'gcash' ? 'GCash' : 'PayMaya'} account via mobile number.
               </div>

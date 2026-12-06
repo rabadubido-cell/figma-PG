@@ -5,6 +5,8 @@ import {
   BarChart2, Brain, FileText, Shield, Settings, Sparkles, LogOut, Menu, Bell, TrendingUp, Activity
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
+import { ThemeToggle } from './ThemeToggle';
 import { hasModulePermission, type AdminModule } from '../lib/permissions';
 
 interface NavItem { label: string; icon: React.ReactNode; href: string; module: AdminModule; }
@@ -32,6 +34,7 @@ export default function AdminSidebar({ children }: { children: React.ReactNode }
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const { toggleTheme } = useTheme();
 
   const isActive = (href: string) => location.pathname === href;
 
@@ -122,7 +125,7 @@ export default function AdminSidebar({ children }: { children: React.ReactNode }
 
       {/* Main content */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <header className="h-14 flex items-center justify-between px-4 border-b border-[var(--border)] bg-white flex-shrink-0">
+        <header className="h-14 flex items-center justify-between px-4 border-b border-[var(--border)] bg-[var(--card)] flex-shrink-0">
           <div className="flex items-center gap-3">
             <button onClick={() => setCollapsed(c => !c)} className="hidden md:flex w-8 h-8 items-center justify-center rounded-[var(--radius)] hover:bg-[var(--secondary)] text-[var(--muted-foreground)] transition-colors">
               <Menu size={16} />
@@ -141,7 +144,7 @@ export default function AdminSidebar({ children }: { children: React.ReactNode }
               {notifOpen && (
                 <>
                   <div className="fixed inset-0 z-30" onClick={() => setNotifOpen(false)} />
-                  <div className="absolute right-0 top-10 z-40 w-72 bg-white border border-[var(--border)] rounded-[var(--radius-xl)] shadow-xl overflow-hidden">
+                  <div className="absolute right-0 top-10 z-40 w-72 bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] shadow-xl overflow-hidden">
                     <div className="px-4 py-3 border-b border-[var(--border)] flex items-center justify-between">
                       <span className="font-semibold text-sm">Notifications</span>
                       <span className="text-xs text-[var(--primary)] cursor-pointer">Mark all read</span>
@@ -159,6 +162,7 @@ export default function AdminSidebar({ children }: { children: React.ReactNode }
                 </>
               )}
             </div>
+            <ThemeToggle />
             <div className="w-7 h-7 rounded-full bg-[var(--primary)]/20 flex items-center justify-center text-xs text-[var(--primary)] font-semibold">
               {user?.initials || 'A'}
             </div>

@@ -46,7 +46,7 @@ export default function AdminInsights() {
           <ProductModal product={modalProduct} onClose={() => setModalProduct(null)} />
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
             {[['Customers', data.customerCount], ['Recommendations Shown', data.recommendationEngagement.shown], ['Clicked', data.recommendationEngagement.clicked], ['Purchased', data.recommendationEngagement.purchased], ['Click Rate', `${data.recommendationEngagement.clickRate}%`]].map(([label, value]) => (
-              <section key={String(label)} className="bg-white border border-[var(--border)] rounded-[var(--radius)] p-4">
+              <section key={String(label)} className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius)] p-4">
                 <div className="text-2xl font-bold">{value}</div>
                 <div className="mt-1 text-xs text-[var(--muted-foreground)]">{label}</div>
               </section>
@@ -55,7 +55,7 @@ export default function AdminInsights() {
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Frequently Interacted-With Products */}
-            <section className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-5">
+            <section className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-5">
               <h2 className="font-semibold text-sm mb-3">Frequently Interacted-With Products</h2>
               <div className="overflow-x-auto" style={{ minHeight: insightsHead + insightsRow * 6 }}>
                 <table className="w-full text-sm">
@@ -89,7 +89,7 @@ export default function AdminInsights() {
             </section>
 
             {/* Top-Selling Beauty Products - Floating card */}
-            <section className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-5">
+            <section className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-5">
               <h2 className="font-semibold text-sm mb-3">Top-Selling Beauty Products</h2>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 {data.topSellingProducts.slice(0, 8).map(item => {
@@ -113,7 +113,7 @@ export default function AdminInsights() {
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Commonly Preferred Categories - Pie Chart with labels */}
-            <section className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-5">
+            <section className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-5">
               <h2 className="font-semibold text-sm mb-3">Commonly Preferred Categories</h2>
               {data.preferredCategories.length > 0 ? (
                 <div className="h-72">
@@ -142,7 +142,7 @@ export default function AdminInsights() {
             </section>
 
             {/* Preferred Product Characteristics - Bar chart so long trait names stay readable */}
-            <section className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-5">
+            <section className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-5">
               <h2 className="font-semibold text-sm mb-3">Preferred Product Characteristics</h2>
               {data.preferredCharacteristics.length > 0 ? (
                 <div className="h-72">

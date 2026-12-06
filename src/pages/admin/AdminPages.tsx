@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../context/ThemeContext';
 import { useToast, ToastContainer } from '../../components/ui';
 import { Plus, Edit2, Eye, FileDown, BarChart2, Brain, Lightbulb, Users, ShoppingCart, Truck, TrendingUp, AlertTriangle, CheckCircle, XCircle, Settings, Archive, Trash2, RotateCcw } from 'lucide-react';
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
@@ -173,7 +174,7 @@ export function AdminSuppliers() {
       <div className="animate-fade-in">
         <button onClick={() => setView('list')} className="text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] mb-4 flex items-center gap-1">← Back to Suppliers</button>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-6">
+          <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-6">
             <div className="flex items-center gap-3 mb-4">
               <div className="w-12 h-12 rounded-full bg-[var(--primary)]/20 flex items-center justify-center text-lg font-bold text-[var(--primary)]">{selected.name[0]}</div>
               <div className="flex-1">
@@ -191,7 +192,7 @@ export function AdminSuppliers() {
               </div>
             ))}
           </div>
-          <div className="lg:col-span-2 bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-6">
+          <div className="lg:col-span-2 bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-6">
             <h3 className="font-semibold mb-4">Purchase Orders</h3>
             <DataTable
               data={(selected.purchaseOrders || []) as any}
@@ -227,28 +228,28 @@ export function AdminSuppliers() {
             </div>
           )}
         </div>
-        <div className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-5">
+        <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-5">
           <DataTable
             data={supplierList.filter(supplier => showArchived ? supplier.status === 'Archived' : supplier.status !== 'Archived') as any}
             columns={[
-              { key: 'name', label: 'Supplier', render: (row: any) => <span className="font-medium">{row.name}</span> },
-              { key: 'contact', label: 'Contact' },
-              { key: 'email', label: 'Email' },
-              { key: 'products', label: 'Products' },
-              { key: 'brands', label: 'Brands', render: (row: any) => (
+              { key: 'name', label: 'Supplier', sortable: false, render: (row: any) => <span className="font-medium">{row.name}</span> },
+              { key: 'contact', label: 'Contact', sortable: false },
+              { key: 'email', label: 'Email', sortable: false },
+              { key: 'products', label: 'Products', sortable: false },
+              { key: 'brands', label: 'Brands', sortable: false, render: (row: any) => (
                 <span className="text-sm" title={(row.brands || []).join(', ')}>{row.brandCount ? `${row.brandCount} brand${row.brandCount === 1 ? '' : 's'}` : '—'}</span>
               ) },
-              { key: 'variants', label: 'Variants', render: (row: any) => (
+              { key: 'variants', label: 'Variants', sortable: false, render: (row: any) => (
                 <span className="text-sm">{row.variantCount ? `${row.variantCount} variant${row.variantCount === 1 ? '' : 's'}` : '—'}</span>
               ) },
-              { key: 'status', label: 'Status', render: (row: any) => <Badge variant={row.status === 'Active' ? 'success' : 'muted'}>{row.status}</Badge> },
-              { key: 'lastOrder', label: 'Last Order' },
+              { key: 'status', label: 'Status', sortable: false, render: (row: any) => <Badge variant={row.status === 'Active' ? 'success' : 'muted'}>{row.status}</Badge> },
+              { key: 'lastOrder', label: 'Last Order', sortable: false },
               { key: 'actions', label: '', sortable: false, render: (row: any) => (
                 <div className="flex items-center gap-1">
                   {showArchived ? (
                     <>
-                      <button title="Restore supplier" aria-label={`Restore ${row.name}`} onClick={() => void restoreSupplier(row)} className="p-1.5 hover:bg-emerald-50 rounded text-[var(--muted-foreground)] hover:text-emerald-600 transition-colors"><RotateCcw size={14} /></button>
-                      <button title={row.purchaseOrders?.length ? 'Cannot delete supplier with purchase-order history' : 'Delete permanently'} aria-label={`Delete ${row.name} permanently`} disabled={Boolean(row.purchaseOrders?.length)} onClick={() => setPermanentDeleteSupplierId(row.id)} className="p-1.5 hover:bg-red-50 rounded text-[var(--muted-foreground)] hover:text-red-500 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"><Trash2 size={14} /></button>
+                      <button title="Restore supplier" aria-label={`Restore ${row.name}`} onClick={() => void restoreSupplier(row)} className="p-1.5 hover:bg-[var(--success-bg)]/20 rounded text-[var(--muted-foreground)] hover:text-[var(--success-fg)] transition-colors"><RotateCcw size={14} /></button>
+                      <button title={row.purchaseOrders?.length ? 'Cannot delete supplier with purchase-order history' : 'Delete permanently'} aria-label={`Delete ${row.name} permanently`} disabled={Boolean(row.purchaseOrders?.length)} onClick={() => setPermanentDeleteSupplierId(row.id)} className="p-1.5 hover:bg-[var(--danger-bg)]/20 rounded text-[var(--muted-foreground)] hover:text-[var(--danger-fg)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"><Trash2 size={14} /></button>
                     </>
                   ) : (
                     <>
@@ -256,7 +257,7 @@ export function AdminSuppliers() {
                       <button title="Add brand" aria-label={`Add brand to ${row.name}`} onClick={() => openAddBrand(row)} className="p-1.5 hover:bg-[var(--secondary)] rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors"><Plus size={14} /></button>
                       <button title="Edit supplier" aria-label={`Edit ${row.name}`} onClick={() => openEditSupplier(row)} className="p-1.5 hover:bg-[var(--secondary)] rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors"><Edit2 size={14} /></button>
                       <button title={row.status === 'Active' ? 'Deactivate supplier' : 'Reactivate supplier'} aria-label={`${row.status === 'Active' ? 'Deactivate' : 'Reactivate'} ${row.name}`} onClick={() => void changeSupplierStatus(row)} className="p-1.5 hover:bg-[var(--secondary)] rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors">{row.status === 'Active' ? <XCircle size={14} /> : <CheckCircle size={14} />}</button>
-                      <button title="Archive supplier" aria-label={`Archive ${row.name}`} onClick={() => setArchiveSupplierId(row.id)} className="p-1.5 hover:bg-red-50 rounded text-[var(--muted-foreground)] hover:text-red-500 transition-colors"><Archive size={14} /></button>
+                      <button title="Archive supplier" aria-label={`Archive ${row.name}`} onClick={() => setArchiveSupplierId(row.id)} className="p-1.5 hover:bg-[var(--danger-bg)]/20 rounded text-[var(--muted-foreground)] hover:text-[var(--danger-fg)] transition-colors"><Archive size={14} /></button>
                     </>
                   )}
                 </div>
@@ -470,9 +471,9 @@ export function AdminPurchases() {
           <div><h1 className="text-xl font-bold">Purchase Orders</h1><p className="text-sm text-[var(--muted-foreground)]">{purchaseList.length} purchase orders</p></div>
           <Button onClick={() => setCreateOpen(true)} disabled={!activeSuppliers.length || !catalog.length}><Plus size={15} /> Create PO</Button>
         </div>
-        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+        {error && <p role="alert" className="text-sm text-[var(--danger-fg)]">{error}</p>}
         {!loading && !error && (!activeSuppliers.length || !catalog.length) && <p className="text-sm text-[var(--muted-foreground)]">Add an active supplier and at least one active product before creating a purchase order.</p>}
-        <div className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-5">
+        <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-5">
           <DataTable
             data={purchaseList as any}
             emptyMessage={loading ? <LoadingState message="Hang tight, loading purchase orders…" /> : 'No purchase orders yet.'}
@@ -489,7 +490,7 @@ export function AdminPurchases() {
               )},
               { key: 'tracker', label: 'Progress', sortable: false, render: (row: any) => {
                 const idx = statusSteps.indexOf(row.status);
-                if (row.status === 'Cancelled') return <span className="text-xs text-red-600">Cancelled</span>;
+                if (row.status === 'Cancelled') return <span className="text-xs text-[var(--danger-fg)]">Cancelled</span>;
                 const safeIdx = idx >= 0 ? idx : 0;
                 return (
                   <div className="flex gap-0.5">
@@ -615,7 +616,7 @@ export function AdminCustomers() {
       <div className="animate-fade-in">
         <button onClick={() => setView('list')} className="text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] mb-4 flex items-center gap-1">← Back to Customers</button>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-6">
+          <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-6">
             <div className="flex items-center gap-3 mb-4">
               <div className="w-12 h-12 rounded-full bg-[var(--primary)]/20 flex items-center justify-center text-lg font-bold text-[var(--primary)]">{selected.name.split(' ').map((n: string) => n[0]).join('')}</div>
               <div>
@@ -637,7 +638,7 @@ export function AdminCustomers() {
               </div>
             </div>
           </div>
-          <div className="lg:col-span-2 bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-6">
+          <div className="lg:col-span-2 bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-6">
             <h3 className="font-semibold mb-4">Purchase History</h3>
             <DataTable
               data={(selected.orderHistory || []).map((order: any) => ({
@@ -668,8 +669,8 @@ export function AdminCustomers() {
         <div className="flex items-center justify-between">
           <div><h1 className="text-xl font-bold">Customers</h1><p className="text-sm text-[var(--muted-foreground)]">{customerList.length} registered customers</p></div>
         </div>
-        {error && <div className="rounded-[var(--radius)] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">Customer data error: {error}</div>}
-        <div className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-5">
+        {error && <div className="rounded-[var(--radius)] border border-[var(--danger-fg)]/30 bg-[var(--danger-bg)] px-4 py-3 text-sm text-[var(--danger-fg)]">Customer data error: {error}</div>}
+        <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-5">
           <DataTable
             data={customerList as any}
             columns={[
@@ -691,10 +692,10 @@ export function AdminCustomers() {
                   onClick={() => void toggleCustomerStatus(row)}
                   aria-pressed={row.accountStatus === 'Active'}
                   aria-label={`${row.accountStatus === 'Active' ? 'Deactivate' : 'Activate'} ${row.name}`}
-                  className={`inline-flex items-center gap-2 rounded-full px-2.5 py-1 text-xs font-medium transition disabled:cursor-wait disabled:opacity-60 ${row.accountStatus === 'Active' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}
+                  className={`inline-flex items-center gap-2 rounded-full px-2.5 py-1 text-xs font-medium transition disabled:cursor-wait disabled:opacity-60 ${row.accountStatus === 'Active' ? 'bg-[var(--success-bg)] text-[var(--success-fg)]' : 'bg-[var(--danger-bg)] text-[var(--danger-fg)]'}`}
                 >
-                  <span className={`relative h-4 w-7 rounded-full transition-colors ${row.accountStatus === 'Active' ? 'bg-emerald-600' : 'bg-red-400'}`}>
-                    <span className={`absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all ${row.accountStatus === 'Active' ? 'left-3.5' : 'left-0.5'}`} />
+                  <span className={`relative h-4 w-7 rounded-full transition-colors ${row.accountStatus === 'Active' ? 'bg-[var(--success-fg)]' : 'bg-[var(--danger-fg)]'}`}>
+                    <span className={`absolute top-0.5 h-3 w-3 rounded-full bg-[var(--card)] transition-all ${row.accountStatus === 'Active' ? 'left-3.5' : 'left-0.5'}`} />
                   </span>
                   {updatingStatus === row.id ? 'Saving…' : row.accountStatus}
                 </button>
@@ -745,17 +746,17 @@ export function AdminSales() {
     <AdminSidebar>
       <div className="flex flex-col gap-6 animate-fade-in">
         <div><h1 className="text-xl font-bold">Sales Transactions</h1><p className="text-sm text-[var(--muted-foreground)]">All sales and transaction records</p></div>
-        {summaryError && <p role="alert" className="text-sm text-red-600">Unable to load sales totals: {summaryError}</p>}
-        {transactionsError && <p role="alert" className="text-sm text-red-600">Unable to load transactions: {transactionsError}</p>}
+        {summaryError && <p role="alert" className="text-sm text-[var(--danger-fg)]">Unable to load sales totals: {summaryError}</p>}
+        {transactionsError && <p role="alert" className="text-sm text-[var(--danger-fg)]">Unable to load transactions: {transactionsError}</p>}
         <div className="grid grid-cols-4 gap-4">
           {cards.map(k => (
-            <div key={k.l} className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-4 text-center">
+            <div key={k.l} className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-4 text-center">
               <div className="text-2xl font-bold">{k.v}</div>
               <div className="text-xs text-[var(--muted-foreground)] mt-1">{k.l}</div>
             </div>
           ))}
         </div>
-        <div className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-5">
+        <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-5">
           <DataTable
             data={filteredTransactions as any}
             columns={[
@@ -884,7 +885,7 @@ export function AdminRecommendations() {
             { label: 'Total Rules', value: String(totalRules), status: 'configured', color: 'blue' },
             { label: 'Endpoint', value: loadingConfig ? '—' : (endpoint.split('/')[2] || 'not set'), status: endpoint ? 'configured' : 'not set', color: endpoint ? 'emerald' : 'rose' },
           ].map(s => (
-            <div key={s.label} className={`bg-white border rounded-[var(--radius-xl)] p-4 border-${s.color}-200`}>
+            <div key={s.label} className={`bg-[var(--card)] border rounded-[var(--radius-xl)] p-4 border-${s.color}-200`}>
               <div className="text-2xl font-bold">{s.value}</div>
               <div className="text-sm font-medium mt-0.5">{s.label}</div>
               <div className={`text-xs mt-1 text-${s.color}-600`}>{s.status}</div>
@@ -918,7 +919,7 @@ export function AdminRecommendations() {
         </div>
 
         {/* Active rules */}
-        <div className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-5">
+        <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-5">
           <ToastContainer toasts={toasts} onRemove={remove} />
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-semibold text-sm">Active Recommendation Rules</h2>
@@ -935,7 +936,7 @@ export function AdminRecommendations() {
                   }}
                   className={`w-8 h-4 rounded-full flex-shrink-0 cursor-pointer transition-colors relative ${rule.active ? 'bg-[var(--primary)]' : 'bg-[var(--muted)]'}`}
                 >
-                  <div className={`w-3 h-3 bg-white rounded-full absolute top-0.5 transition-all shadow-sm ${rule.active ? 'left-4' : 'left-0.5'}`} />
+                  <div className={`w-3 h-3 bg-[var(--card)] rounded-full absolute top-0.5 transition-all shadow-sm ${rule.active ? 'left-4' : 'left-0.5'}`} />
                 </button>
                 <div className="flex-1">
                   <div className="text-sm font-medium">{rule.name}</div>
@@ -977,9 +978,9 @@ export function AdminRecommendations() {
 
 // ─── Reports ──────────────────────────────────────────────────────────────────
 const reportTypes = [
-  { name: 'Product Report', key: 'products', desc: 'Full product catalog with prices and status', icon: '📦', color: 'bg-blue-50 text-blue-600' },
-  { name: 'Inventory Report', key: 'inventory', desc: 'Current stock levels and movement summary', icon: '🏪', color: 'bg-emerald-50 text-emerald-600' },
-  { name: 'Low Stock Alert Report', key: 'low-stock', desc: 'Products below reorder threshold', icon: '⚠️', color: 'bg-amber-50 text-amber-600' },
+  { name: 'Product Report', key: 'products', desc: 'Full product catalog with prices and status', icon: '📦', color: 'bg-[var(--info-bg)] text-[var(--info-fg)]' },
+  { name: 'Inventory Report', key: 'inventory', desc: 'Current stock levels and movement summary', icon: '🏪', color: 'bg-[var(--success-bg)] text-[var(--success-fg)]' },
+  { name: 'Low Stock Alert Report', key: 'low-stock', desc: 'Products below reorder threshold', icon: '⚠️', color: 'bg-[var(--warning-bg)] text-[var(--warning-fg)]' },
   { name: 'Sales Report', key: 'sales', desc: 'Transaction history and revenue summary', icon: '📈', color: 'bg-[var(--rose-light)] text-[var(--primary)]' },
   { name: 'Purchase Report', key: 'purchase', desc: 'All purchase orders by supplier', icon: '🛒', color: 'bg-purple-50 text-purple-600' },
   { name: 'Supplier Report', key: 'supplier', desc: 'Supplier performance and spend summary', icon: '🚚', color: 'bg-indigo-50 text-indigo-600' },
@@ -1014,7 +1015,7 @@ function getReportData(reportKey: string, products: any[]) {
       title: 'Product Report',
       summary: [
         { label: 'Active Products', value: String(productRows.length), tone: 'text-blue-600' },
-        { label: 'In Stock', value: String(productRows.filter(p => p.status === 'In Stock').length), tone: 'text-emerald-600' },
+        { label: 'In Stock', value: String(productRows.filter(p => p.status === 'In Stock').length), tone: 'text-[var(--success-fg)]' },
         { label: 'Out of Stock', value: String(productRows.filter(p => p.status !== 'In Stock').length), tone: 'text-amber-600' },
       ],
       columns: [
@@ -1029,7 +1030,7 @@ function getReportData(reportKey: string, products: any[]) {
     inventory: {
       title: 'Inventory Report',
       summary: [
-        { label: 'Total Units', value: String(inventoryRows.reduce((sum, row) => sum + row.stock, 0)), tone: 'text-emerald-600' },
+        { label: 'Total Units', value: String(inventoryRows.reduce((sum, row) => sum + row.stock, 0)), tone: 'text-[var(--success-fg)]' },
         { label: 'Reserved', value: String(inventoryRows.reduce((sum, row) => sum + row.reserved, 0)), tone: 'text-violet-600' },
         { label: 'Watch List', value: String(inventoryRows.filter(r => r.movement === 'Watch').length), tone: 'text-amber-600' },
       ],
@@ -1046,7 +1047,7 @@ function getReportData(reportKey: string, products: any[]) {
       title: 'Low Stock Alert Report',
       summary: [
         { label: 'Low Stock Items', value: String(lowStockRows.length), tone: 'text-amber-600' },
-        { label: 'Reorder Needed', value: String(lowStockRows.reduce((sum, row) => sum + Math.max(0, row.reorder - row.stock), 0)), tone: 'text-red-600' },
+        { label: 'Reorder Needed', value: String(lowStockRows.reduce((sum, row) => sum + Math.max(0, row.reorder - row.stock), 0)), tone: 'text-[var(--danger-fg)]' },
         { label: 'Critical Alerts', value: String(lowStockRows.filter(r => r.stock <= 5).length), tone: 'text-red-700' },
       ],
       columns: [
@@ -1115,7 +1116,7 @@ async function fetchReportData(reportKey: string, products: any[]): Promise<{ ti
       title: 'Sales Report',
       summary: [
         { label: 'Revenue', value: formatCurrency(salesRows.reduce((sum, row) => sum + parseMoney(row.total), 0)), tone: 'text-[var(--primary)]' },
-        { label: 'Orders', value: String(salesRows.length), tone: 'text-emerald-600' },
+        { label: 'Orders', value: String(salesRows.length), tone: 'text-[var(--success-fg)]' },
         { label: 'Avg. Basket', value: salesRows.length ? formatCurrency(salesRows.reduce((sum, row) => sum + parseMoney(row.total), 0) / salesRows.length) : formatCurrency(0), tone: 'text-blue-600' },
       ],
       columns: [
@@ -1132,7 +1133,7 @@ async function fetchReportData(reportKey: string, products: any[]): Promise<{ ti
       summary: [
         { label: 'Open POs', value: String(purchaseRows.filter(r => r.status === 'Pending').length), tone: 'text-purple-600' },
         { label: 'Total Spend', value: formatCurrency(purchaseRows.reduce((sum, row) => sum + parseMoney(row.total), 0)), tone: 'text-indigo-600' },
-        { label: 'Received', value: String(purchaseRows.filter(r => r.status === 'Received').length), tone: 'text-emerald-600' },
+        { label: 'Received', value: String(purchaseRows.filter(r => r.status === 'Received').length), tone: 'text-[var(--success-fg)]' },
       ],
       columns: [
         { key: 'po', label: 'PO Number' },
@@ -1148,7 +1149,7 @@ async function fetchReportData(reportKey: string, products: any[]): Promise<{ ti
       summary: [
         { label: 'Suppliers', value: String(supplierRows.length), tone: 'text-indigo-600' },
         { label: 'Total Spend', value: formatCurrency(supplierRows.reduce((sum, row) => sum + parseMoney(row.spend), 0)), tone: 'text-violet-600' },
-        { label: 'Avg. Rating', value: '—', tone: 'text-emerald-600' },
+        { label: 'Avg. Rating', value: '—', tone: 'text-[var(--success-fg)]' },
       ],
       columns: [
         { key: 'supplier', label: 'Supplier' },
@@ -1179,7 +1180,7 @@ async function fetchReportData(reportKey: string, products: any[]): Promise<{ ti
       summary: [
         { label: 'Actions Logged', value: String(activityRows.length), tone: 'text-slate-600' },
         { label: 'Admins', value: String(new Set(activityRows.map(r => r.user)).size), tone: 'text-primary' },
-        { label: 'Recent Activity', value: activityRows.length ? activityRows[0].time : '—', tone: 'text-emerald-600' },
+        { label: 'Recent Activity', value: activityRows.length ? activityRows[0].time : '—', tone: 'text-[var(--success-fg)]' },
       ],
       columns: [
         { key: 'user', label: 'User' },
@@ -1265,7 +1266,7 @@ export function AdminReports() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {reportTypes.map(report => (
-            <div key={report.name} className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-5 flex flex-col gap-3 hover:shadow-md transition-shadow">
+            <div key={report.name} className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-5 flex flex-col gap-3 hover:shadow-md transition-shadow">
               <div className={`w-10 h-10 rounded-[var(--radius)] flex items-center justify-center text-xl ${report.color}`}>{report.icon}</div>
               <div>
                 <div className="font-semibold text-sm">{report.name}</div>
@@ -1278,7 +1279,7 @@ export function AdminReports() {
             </div>
           ))}
 
-          <div className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-5 flex flex-col gap-3 hover:shadow-md transition-shadow">
+          <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-5 flex flex-col gap-3 hover:shadow-md transition-shadow">
             <div className="w-10 h-10 rounded-[var(--radius)] flex items-center justify-center text-xl bg-slate-100 text-slate-700">💬</div>
             <div>
               <div className="font-semibold text-sm">Contact Us Report</div>
@@ -1291,9 +1292,9 @@ export function AdminReports() {
         </div>
 
         {reportLoading && <LoadingState message="Loading report data…" />}
-        {reportError && <p role="alert" className="text-sm text-red-600">{reportError}</p>}
+        {reportError && <p role="alert" className="text-sm text-[var(--danger-fg)]">{reportError}</p>}
         {!reportLoading && !reportError && activeReport && (
-          <div className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-5">
+          <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-5">
             <div className="flex items-center justify-between gap-3 mb-4">
               <div>
                 <p className="text-xs uppercase tracking-[0.12em] text-[var(--muted-foreground)]">Selected report</p>
@@ -1430,7 +1431,7 @@ export function ContactUsReportPage() {
     {
       label: 'Resolved',
       value: String(messages.filter((item) => item.status === 'Resolved').length),
-      tone: 'text-emerald-600',
+      tone: 'text-[var(--success-fg)]',
     },
     {
       label: 'Total Messages',
@@ -1449,18 +1450,18 @@ export function ContactUsReportPage() {
             <p className="text-sm text-[var(--muted-foreground)]">Customer support conversations and message health</p>
           </div>
         </div>
-        {loadError && <p role="alert" className="text-sm text-red-600">Unable to load support inquiries: {loadError}</p>}
+        {loadError && <p role="alert" className="text-sm text-[var(--danger-fg)]">Unable to load support inquiries: {loadError}</p>}
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {summaryCards.map((item) => (
-            <div key={item.label} className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-4">
+            <div key={item.label} className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-4">
               <div className={`text-3xl font-bold ${item.tone}`}>{item.value}</div>
               <div className="text-xs uppercase tracking-[0.12em] text-[var(--muted-foreground)] mt-1">{item.label}</div>
             </div>
           ))}
         </div>
 
-        <div className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-5">
+        <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-5">
           <DataTable
             data={messages as any}
             columns={[
@@ -1585,8 +1586,8 @@ export function AdminUsers() {
           <div><h1 className="text-xl font-bold">Users and Roles</h1><p className="text-sm text-[var(--muted-foreground)]">Staff and administrator accounts only — customers are not listed here</p></div>
           <Button onClick={() => setModalOpen(true)}><Plus size={15} /> Add User</Button>
         </div>
-        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-        <div className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-5">
+        {error && <p role="alert" className="text-sm text-[var(--danger-fg)]">{error}</p>}
+        <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-5">
           <DataTable
             data={userList as any}
             columns={[
@@ -1598,7 +1599,7 @@ export function AdminUsers() {
                   disabled={row.id === user?.id}
                   onChange={event => void changeRole(row, event.target.value)}
                   aria-label={`Role for ${row.name}`}
-                  className="rounded border border-[var(--border)] bg-white px-2 py-1 text-xs disabled:bg-[var(--secondary)]"
+                      className="rounded border border-[var(--border)] bg-[var(--card)] px-2 py-1 text-xs disabled:bg-[var(--secondary)]"
                 >
                   {roleOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
                 </select>
@@ -1617,7 +1618,7 @@ export function AdminUsers() {
                       onClick={() => void changeAccountStatus(row, 'Inactive')}
                       title={isSelf ? 'You cannot archive your own account' : `Archive ${row.name}`}
                       aria-label={`Archive ${row.name}`}
-                      className="p-1.5 rounded text-[var(--muted-foreground)] transition-colors hover:bg-red-50 hover:text-red-500 disabled:opacity-40 disabled:hover:bg-transparent"
+                      className="p-1.5 rounded text-[var(--muted-foreground)] transition-colors hover:bg-[var(--danger-bg)] hover:text-[var(--danger-fg)] disabled:opacity-40 disabled:hover:bg-transparent"
                     >
                       <Archive size={14} />
                     </button>
@@ -1627,7 +1628,7 @@ export function AdminUsers() {
                       onClick={() => void changeAccountStatus(row, 'Active')}
                       title={isSelf ? 'You cannot change your own account' : `Activate ${row.name}`}
                       aria-label={`Activate ${row.name}`}
-                      className="p-1.5 rounded text-[var(--muted-foreground)] transition-colors hover:bg-emerald-50 hover:text-emerald-600 disabled:opacity-40 disabled:hover:bg-transparent"
+                      className="p-1.5 rounded text-[var(--muted-foreground)] transition-colors hover:bg-emerald-50 hover:text-[var(--success-fg)] disabled:opacity-40 disabled:hover:bg-transparent"
                     >
                       <RotateCcw size={14} />
                     </button>
@@ -1646,7 +1647,7 @@ export function AdminUsers() {
             </div>
             <Input label="Email" type="email" value={form.email} onChange={event => setForm(previous => ({ ...previous, email: event.target.value }))} autoComplete="email" />
             <label className="text-sm font-medium">Role
-              <select value={form.role} onChange={event => setForm(previous => ({ ...previous, role: event.target.value }))} className="mt-1.5 w-full rounded-[var(--radius)] border border-[var(--border)] bg-white px-3 py-2 text-sm">
+              <select value={form.role} onChange={event => setForm(previous => ({ ...previous, role: event.target.value }))} className="mt-1.5 w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm">
                 {roleOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
               </select>
             </label>
@@ -1670,6 +1671,7 @@ export function AdminSettings() {
   const [saving, setSaving] = useState(false);
   const { toasts, add: addToast, remove } = useToast();
   const { user } = useAuth();
+  const { theme, setTheme } = useTheme();
 
   const DEFAULT_SETTINGS: Record<string, string> = {
     store_name: 'P&G Beauty PH',
@@ -1727,7 +1729,7 @@ export function AdminSettings() {
       <div className="flex flex-col gap-6 animate-fade-in">
         <div><h1 className="text-xl font-bold">Settings</h1><p className="text-sm text-[var(--muted-foreground)]">System configuration and preferences</p></div>
         <Tabs tabs={['General', 'Notifications', 'Security', 'Integrations']} active={tab} onChange={setTab} />
-        <div className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-6">
+        <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-6">
           {tab === 'General' && (
             <div className="flex flex-col gap-5 max-w-lg">
               <Input
@@ -1760,6 +1762,16 @@ export function AdminSettings() {
                 onChange={e => setSettings({ ...settings, low_stock_threshold: e.target.value })}
                 hint="Alert when product stock falls below this number"
               />
+              <Select
+                label="Theme"
+                value={theme}
+                onChange={e => setTheme(e.target.value as 'light' | 'dark' | 'system')}
+                options={[
+                  { value: 'system', label: 'System' },
+                  { value: 'light', label: 'Light' },
+                  { value: 'dark', label: 'Dark' },
+                ]}
+              />
               <Button disabled={saving || loading} onClick={() => void saveSettings()} loading={saving}>Save Settings</Button>
             </div>
           )}
@@ -1777,7 +1789,7 @@ export function AdminSettings() {
                     <div className="text-xs text-[var(--muted-foreground)]">{n.desc}</div>
                   </div>
                   <div className="w-10 h-5 bg-[var(--primary)] rounded-full relative cursor-pointer flex-shrink-0">
-                    <div className="w-4 h-4 bg-white rounded-full absolute top-0.5 right-0.5 shadow-sm" />
+                    <div className="w-4 h-4 bg-[var(--card)] rounded-full absolute top-0.5 right-0.5 shadow-sm" />
                   </div>
                 </div>
               ))}
@@ -1821,7 +1833,7 @@ export function AdminLogin() {
 
   return (
     <div className="min-h-screen bg-[var(--slate-admin)] flex items-center justify-center p-6">
-      <div className="w-full max-w-sm bg-white rounded-[var(--radius-xl)] shadow-2xl p-8">
+      <div className="w-full max-w-sm bg-[var(--card)] rounded-[var(--radius-xl)] shadow-2xl p-8">
         <div className="flex items-center gap-2.5 mb-8">
           <div className="w-8 h-8 rounded-full bg-[var(--primary)] flex items-center justify-center"><Brain size={16} className="text-white" /></div>
           <div>
@@ -1832,7 +1844,7 @@ export function AdminLogin() {
         <h1 className="font-display text-2xl mb-1">Admin Sign In</h1>
         <p className="text-sm text-[var(--muted-foreground)] mb-4">Access restricted to authorized staff only.</p>
         {error && (
-          <div className="mb-4 px-4 py-3 bg-red-50 border border-red-200 rounded-[var(--radius)] text-sm text-red-700">{error}</div>
+          <div className="mb-4 px-4 py-3 bg-[var(--danger-bg)] border border-[var(--danger-fg)]/30 rounded-[var(--radius)] text-sm text-[var(--danger-fg)]">{error}</div>
         )}
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <Input label="Email" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="admin@pgbeauty.com" />

@@ -9,9 +9,9 @@ import { fetchDashboardData } from '../../lib/adminData';
 import { expireEndedDiscounts } from '../../lib/catalog';
 
 const colorMap: Record<string, string> = {
-  emerald: 'bg-emerald-50 text-emerald-600',
-  blue: 'bg-blue-50 text-blue-600',
-  amber: 'bg-amber-50 text-amber-600',
+  emerald: 'bg-[var(--success-bg)] text-[var(--success-fg)]',
+  blue: 'bg-[var(--info-bg)] text-[var(--info-fg)]',
+  amber: 'bg-[var(--warning-bg)] text-[var(--warning-fg)]',
   rose: 'bg-[var(--rose-light)] text-[var(--primary)]',
 };
 
@@ -92,7 +92,7 @@ export default function AdminDashboard() {
             <Card key={kpi.label} className="p-5">
               <div className="flex items-start justify-between">
                 <div className={`w-9 h-9 rounded-[var(--radius)] flex items-center justify-center ${colorMap[kpi.color]}`}>{kpi.icon}</div>
-                <div className={`flex items-center gap-0.5 text-xs font-medium ${kpi.change > 0 ? 'text-emerald-600' : 'text-red-500'}`}>
+                <div className={`flex items-center gap-0.5 text-xs font-medium ${kpi.change > 0 ? 'text-[var(--success-fg)]' : 'text-[var(--danger-fg)]'}`}>
                   {kpi.change > 0 ? <ArrowUpRight size={12} /> : <TrendingDown size={12} />}
                   {Math.abs(kpi.change)}%
                 </div>

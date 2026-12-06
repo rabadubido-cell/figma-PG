@@ -814,7 +814,7 @@ declare
   v_user_document text;
 begin
   if not public.has_permission('inventory', 'manage') then raise exception 'Inventory access required'; end if;
-  if p_movement_type not in ('Stock In', 'Stock Out') then raise exception 'Invalid movement type'; end if;
+  if p_movement_type not in ('Stock In', 'Stock Out', 'Archive', 'Restore', 'Edit', 'Delete') then raise exception 'Invalid movement type'; end if;
   if p_quantity is null or p_quantity <= 0 then raise exception 'Quantity must be greater than zero'; end if;
 
   select * into v_inventory from public.inventory where inventory_id = p_inventory_id for update;
@@ -831,6 +831,22 @@ begin
   return v_movement;
 end;
 $$;
+
+-- Logs business-specific inventory actions to user_activity_log (admin/staff only).
+create or replace function public.log_inventory_action(
+  p_action text,
+  p_details jsonb default '{}'::jsonb
+) returns void
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if auth.uid() is null then return; end if;
+  insert into public.user_activity_log (actor_id, action, details)
+  values (auth.uid(), p_action, coalesce(p_details, '{}'::jsonb));
+end;
+$$;
+
+grant execute on function public.log_inventory_action(text, jsonb) to authenticated;
 
 -- Checkout: atomic order + stock decrement + movement + pending payment.
 create or replace function public.place_order(

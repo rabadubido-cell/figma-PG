@@ -23,7 +23,7 @@ function ProductCard({ product, onExpand }: { product: Product; onExpand: (p: Pr
   const hasReviews = product.reviews > 0;
 
   return (
-    <article className="group flex flex-col overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border)] bg-white transition-all duration-200 hover:-translate-y-1 hover:shadow-md">
+    <article className="group flex flex-col overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--card)] transition-all duration-200 hover:-translate-y-1 hover:shadow-md">
       <div
         role="button"
         tabIndex={0}
@@ -38,15 +38,15 @@ function ProductCard({ product, onExpand }: { product: Product; onExpand: (p: Pr
           </div>
         )}
         {!product.inStock && (
-          <div className="absolute inset-0 bg-white/70 flex items-center justify-center">
-            <span className="text-sm font-medium text-muted-foreground">Out of Stock</span>
+          <div className="absolute inset-0 bg-[var(--card)]/70 flex items-center justify-center">
+            <span className="text-sm font-medium text-[var(--muted-foreground)]">Out of Stock</span>
           </div>
         )}
         <button
           type="button"
           onClick={e => { e.stopPropagation(); toggleWishlist(product.id); }}
           aria-label={`${wished ? 'Remove' : 'Add'} ${product.name} ${wished ? 'from' : 'to'} wishlist`}
-          className="absolute bottom-3 right-3 flex h-9 w-9 items-center justify-center rounded-full bg-white text-[var(--primary)] shadow-sm transition-colors hover:bg-[var(--secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+          className="absolute bottom-3 right-3 flex h-9 w-9 items-center justify-center rounded-full bg-[var(--card)] text-[var(--primary)] shadow-sm transition-colors hover:bg-[var(--secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
         >
           <Heart size={16} fill={wished ? 'currentColor' : 'none'} aria-hidden="true" />
         </button>
@@ -54,10 +54,10 @@ function ProductCard({ product, onExpand }: { product: Product; onExpand: (p: Pr
       <div className="flex flex-1 flex-col justify-between p-4">
         <div>
           <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--primary)]">{product.brand}</div>
-          <button onClick={() => onExpand(product)} className="w-full text-left text-sm font-semibold leading-snug text-foreground transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] line-clamp-2">{product.name}</button>
+          <button onClick={() => onExpand(product)} className="w-full text-left text-sm font-semibold leading-snug text-[var(--foreground)] transition-colors hover:text-[var(--primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] line-clamp-2">{product.name}</button>
         </div>
         <div className="mt-4 flex items-center justify-between border-t border-[var(--border)] pt-3">
-          <span className="text-sm font-bold text-foreground">₱{displayPrice.toFixed(2)}{selectedVariant.originalPrice != null && <span className="ml-2 text-xs font-normal text-muted-foreground line-through">₱{selectedVariant.originalPrice.toFixed(2)}</span>}</span>
+          <span className="text-sm font-bold text-[var(--foreground)]">₱{displayPrice.toFixed(2)}{selectedVariant.originalPrice != null && <span className="ml-2 text-xs font-normal text-[var(--muted-foreground)] line-through">₱{selectedVariant.originalPrice.toFixed(2)}</span>}</span>
           {hasReviews && (
             <div className="flex items-center gap-1 text-xs font-medium text-[var(--foreground)]/75">
               <StarRating rating={product.rating} />
@@ -118,7 +118,7 @@ export default function HomePage() {
   };
 
   if (loading) return <LoadingState fullScreen message="Hang tight, loading the catalog…" />;
-  if (error) return <div className="min-h-screen bg--background flex items-center justify-center p-6 text-center"><div><h1 className="font-display text-2xl mb-2">Catalog unavailable</h1><p className="text-sm text-muted-foreground">{error}</p></div></div>;
+  if (error) return <div className="min-h-screen bg-[var(--background)] flex items-center justify-center p-6 text-center"><div><h1 className="font-display text-2xl mb-2">Catalog unavailable</h1><p className="text-sm text-[var(--muted-foreground)]">{error}</p></div></div>;
 
   return (
     <div className="storefront-theme min-h-screen bg-background">
@@ -148,14 +148,14 @@ export default function HomePage() {
               </Link>
             </div>
           </div>
-          <div className="relative min-w-0 overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border)] bg-white">
+          <div className="relative min-w-0 overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--card)]">
             <div className="relative w-full">
               <img
                 src="https://images.unsplash.com/photo-1596462502278-27bfdc403348?w=900&h=700&fit=crop&auto=format"
                 alt="Beauty products"
                 className="aspect-[4/3] w-full object-cover"
               />
-              <div className="absolute bottom-3 left-3 z-10 rounded-[var(--radius-inner)] border border-[var(--border)] bg-white/95 p-3 shadow-sm">
+              <div className="absolute bottom-3 left-3 z-10 rounded-[var(--radius-inner)] border border-[var(--border)] bg-[var(--card)]/95 p-3 shadow-sm">
                 <div className="flex items-center gap-2">
                   <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--secondary)]">
                     <Zap size={14} className="text-primary" />
@@ -172,7 +172,7 @@ export default function HomePage() {
       </section>
 
       {/* Trust bar */}
-      <div className="border-y border-border bg-white">
+      <div className="border-y border-border bg-[var(--card)]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 grid grid-cols-2 md:grid-cols-4 gap-4">
           {[
             { icon: <Truck size={16} />, label: 'Free Shipping', sub: 'On orders over ₱2,500' },
@@ -237,12 +237,12 @@ export default function HomePage() {
               ))}
             </div>
           ) : (
-            <div className="rounded-[var(--radius-xl)] border border-dashed border-[var(--border)] bg-white p-6 text-sm text-[var(--muted-foreground)]">
+            <div className="rounded-[var(--radius-xl)] border border-dashed border-[var(--border)] bg-[var(--card)] p-6 text-sm text-[var(--muted-foreground)]">
               Building your recommendations… refresh this page in a moment if nothing appears.
             </div>
           )
         ) : (
-          <div className="flex flex-col items-start gap-5 rounded-[var(--radius-xl)] border border-[var(--border)] bg-white p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
+          <div className="flex flex-col items-start gap-5 rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--card)] p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
             <div>
               <h3 className="font-display text-2xl mb-2">Unlock your personalized picks</h3>
               <p className="max-w-lg text-sm leading-relaxed text-[var(--muted-foreground)]">
@@ -275,7 +275,7 @@ export default function HomePage() {
               type="button"
               onClick={() => scrollTrending(-1)}
               aria-label="Scroll trending products left"
-              className="absolute -left-3 top-1/2 z-10 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--border)] bg-white text-[var(--foreground)] shadow-md transition-colors hover:bg-[var(--secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] sm:flex"
+              className="absolute -left-3 top-1/2 z-10 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] shadow-md transition-colors hover:bg-[var(--secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] sm:flex"
             >
               <ChevronLeft size={18} />
             </button>
@@ -293,7 +293,7 @@ export default function HomePage() {
               type="button"
               onClick={() => scrollTrending(1)}
               aria-label="Scroll trending products right"
-              className="absolute -right-3 top-1/2 z-10 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--border)] bg-white text-[var(--foreground)] shadow-md transition-colors hover:bg-[var(--secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] sm:flex"
+              className="absolute -right-3 top-1/2 z-10 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] shadow-md transition-colors hover:bg-[var(--secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] sm:flex"
             >
               <ChevronRight size={18} />
             </button>
@@ -309,7 +309,7 @@ export default function HomePage() {
             <p className="text-white/80 max-w-md">Take our 2-minute beauty quiz and discover products matched to your skin type and concerns.</p>
           </div>
           <Link to="/quiz" className="shrink-0">
-            <Button size="lg" variant="outline" className="!border-2 !border-white !bg-white !text-[var(--primary)] hover:!bg-transparent hover:!text-white">
+            <Button size="lg" variant="outline" className="!border-2 !border-[var(--card)] !bg-[var(--card)] !text-[var(--primary)] hover:!bg-transparent hover:!text-white">
               Start Quiz <ArrowRight size={16} />
             </Button>
           </Link>

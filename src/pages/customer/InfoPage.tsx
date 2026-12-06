@@ -202,7 +202,7 @@ export default function InfoPage() {
               <p className="mt-3 text-sm leading-relaxed text-[var(--muted-foreground)]">Send a message about an order, a product, or the website. Include your order number when you’re asking about a purchase.</p>
               <Link to="/orders" className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-[var(--primary)] hover:underline">Review your orders <ArrowRight size={14} /></Link>
             </section>
-            <section className="rounded-lg border border-[var(--border)] bg-white p-5 sm:p-6">
+            <section className="rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 sm:p-6">
               <ContactForm />
             </section>
           </div>

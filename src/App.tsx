@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate, Link } from 'react-router-dom';
 import { AppProvider } from './context/AppContext';
 import { AuthProvider } from './context/AuthContext';
 import { CatalogProvider } from './context/CatalogContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { RequireAuth, RequirePermission } from './components/ProtectedRoute';
 
 // Customer pages
@@ -59,12 +60,13 @@ function NotFoundPage() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <AppProvider>
-        <CatalogProvider>
-          <BrowserRouter>
-          <ChatProvider>
-          <Routes>
+    <ThemeProvider>
+      <AuthProvider>
+        <AppProvider>
+          <CatalogProvider>
+            <BrowserRouter>
+            <ChatProvider>
+            <Routes>
             {/* Public customer routes */}
             <Route path="/" element={<><HomePage /></>} />
             <Route path="/info/:slug" element={<InfoPage />} />
@@ -107,5 +109,6 @@ export default function App() {
         </CatalogProvider>
       </AppProvider>
     </AuthProvider>
+    </ThemeProvider>
   );
 }

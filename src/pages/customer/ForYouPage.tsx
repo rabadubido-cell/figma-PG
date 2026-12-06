@@ -62,7 +62,7 @@ export default function ForYouPage() {
         </div>
       </section>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-14">
-        <div className="flex flex-col items-start gap-5 rounded-[var(--radius-xl)] border border-[var(--border)] bg-white p-6 sm:flex-row sm:items-center sm:justify-between sm:p-10">
+        <div className="flex flex-col items-start gap-5 rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--card)] p-6 sm:flex-row sm:items-center sm:justify-between sm:p-10">
           <div>
             <div className="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-widest text-[var(--primary)]">
               <Sparkles size={12} /> Beauty Quiz required
@@ -111,7 +111,7 @@ export default function ForYouPage() {
             <Sparkles size={16} className="text-[var(--primary)]" />
             <h2 className="font-semibold">Your #1 Match</h2>
           </div>
-          <div className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] overflow-hidden flex flex-col sm:flex-row">
+          <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] overflow-hidden flex flex-col sm:flex-row">
             <div className="w-full aspect-square sm:h-48 sm:w-48 bg-[var(--secondary)] flex-shrink-0 overflow-hidden">
               <img src={safeImage(topPick.image, topPick.name)} alt={topPick.name} className="w-full h-full object-cover transition-transform duration-500 hover:scale-105" />
             </div>
@@ -148,7 +148,7 @@ export default function ForYouPage() {
                   tabIndex={0}
                   onClick={() => { trackRecommendationClick(recommendation); navigate(`/product/${product.id}`); }}
                   onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); navigate(`/product/${product.id}`); } }}
-                  className="group bg-white rounded-[var(--radius-xl)] border border-[var(--border)] overflow-hidden transition-all duration-300 cursor-pointer hover:-translate-y-1 hover:shadow-lg"
+                  className="group bg-[var(--card)] rounded-[var(--radius-xl)] border border-[var(--border)] overflow-hidden transition-all duration-300 cursor-pointer hover:-translate-y-1 hover:shadow-lg"
                 >
                   <div className="relative aspect-square overflow-hidden bg-[var(--secondary)]">
                     <img src={safeImage(product.image, product.name)} alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
@@ -157,7 +157,7 @@ export default function ForYouPage() {
                       type="button"
                       onClick={e => { e.stopPropagation(); toggleWishlist(product.id); }}
                       aria-label={`${wished ? 'Remove' : 'Add'} ${product.name} ${wished ? 'from' : 'to'} wishlist`}
-                      className="absolute bottom-3 right-3 flex h-9 w-9 items-center justify-center rounded-full bg-white text-[var(--primary)] shadow-sm transition-colors hover:bg-[var(--secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+                      className="absolute bottom-3 right-3 flex h-9 w-9 items-center justify-center rounded-full bg-[var(--card)] text-[var(--primary)] shadow-sm transition-colors hover:bg-[var(--secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
                     >
                       <Heart size={16} fill={wished ? 'currentColor' : 'none'} aria-hidden="true" />
                     </button>
@@ -201,7 +201,7 @@ export default function ForYouPage() {
                   tabIndex={0}
                   onClick={() => navigate(`/product/${product.id}`)}
                   onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); navigate(`/product/${product.id}`); } }}
-                  className="group bg-white rounded-[var(--radius-xl)] border border-[var(--border)] overflow-hidden transition-all duration-300 cursor-pointer hover:-translate-y-1 hover:shadow-lg"
+                  className="group bg-[var(--card)] rounded-[var(--radius-xl)] border border-[var(--border)] overflow-hidden transition-all duration-300 cursor-pointer hover:-translate-y-1 hover:shadow-lg"
                 >
                   <div className="relative aspect-square overflow-hidden bg-[var(--secondary)]">
                     <img src={safeImage(product.image, product.name)} alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
@@ -210,7 +210,7 @@ export default function ForYouPage() {
                       type="button"
                       onClick={e => { e.stopPropagation(); toggleWishlist(product.id); }}
                       aria-label={`${wished ? 'Remove' : 'Add'} ${product.name} ${wished ? 'from' : 'to'} wishlist`}
-                      className="absolute bottom-3 right-3 flex h-9 w-9 items-center justify-center rounded-full bg-white text-[var(--primary)] shadow-sm transition-colors hover:bg-[var(--secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+                      className="absolute bottom-3 right-3 flex h-9 w-9 items-center justify-center rounded-full bg-[var(--card)] text-[var(--primary)] shadow-sm transition-colors hover:bg-[var(--secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
                     >
                       <Heart size={16} fill={wished ? 'currentColor' : 'none'} aria-hidden="true" />
                     </button>

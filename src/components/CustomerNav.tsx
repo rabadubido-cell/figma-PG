@@ -4,6 +4,7 @@ import { ShoppingBag, Heart, User, Search, Menu, X } from 'lucide-react';
 import { useCart } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { useCatalog } from '../context/CatalogContext';
+import { ThemeToggle } from './ThemeToggle';
 import { fetchSearchSuggestions, type SearchSuggestion } from '../lib/searchSuggestions';
 import { safeImage } from '../lib/image';
 
@@ -68,7 +69,7 @@ export default function CustomerNav() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[var(--border)]">
+      <header className="sticky top-0 z-40 bg-[var(--card)]/95 backdrop-blur-md border-b border-[var(--border)]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="flex items-center justify-between h-16">
             {/* Logo */}
@@ -105,6 +106,7 @@ export default function CustomerNav() {
                   <span className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-[var(--primary)] text-white text-[10px] font-bold flex items-center justify-center">{cartCount}</span>
                 )}
               </Link>
+              <ThemeToggle />
               <button aria-label="Open menu" onClick={() => setMenuOpen(true)} className="flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-[var(--secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] md:hidden">
                 <Menu size={18} />
               </button>
@@ -116,7 +118,7 @@ export default function CustomerNav() {
       {/* Search overlay */}
       {searchOpen && (
         <div className="fixed inset-0 z-[110] bg-black/40 backdrop-blur-sm flex items-start justify-center pt-20 px-4">
-          <form onSubmit={handleSearch} className="w-full max-w-xl bg-white rounded-[var(--radius-xl)] shadow-2xl p-4 animate-fade-in">
+          <form onSubmit={handleSearch} className="w-full max-w-xl bg-[var(--card)] rounded-[var(--radius-xl)] shadow-2xl p-4 animate-fade-in">
             <div className="flex items-center gap-3">
               <Search size={18} className="text-[var(--muted-foreground)] flex-shrink-0" />
               <input
@@ -224,7 +226,7 @@ export default function CustomerNav() {
       {menuOpen && (
         <div className="fixed inset-0 z-[110] flex">
           <div className="absolute inset-0 bg-black/40" onClick={() => setMenuOpen(false)} />
-          <div className="relative w-72 bg-white h-full shadow-2xl flex flex-col p-6 animate-slide-in">
+          <div className="relative w-72 bg-[var(--card)] h-full shadow-2xl flex flex-col p-6 animate-slide-in">
             <button onClick={() => setMenuOpen(false)} className="self-end mb-6 text-[var(--muted-foreground)]"><X size={20} /></button>
             <nav className="flex flex-col gap-1">
               {navLinks.map(l => (

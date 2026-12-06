@@ -45,7 +45,7 @@ export function RequirePermission({
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-[var(--background)] p-6">
-      <div role="alert" className="max-w-md rounded-[var(--radius-xl)] border border-[var(--border)] bg-white p-6 text-center">
+      <div role="alert" className="max-w-md rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--card)] p-6 text-center">
         <h1 className="font-semibold mb-2">Access not assigned</h1>
         <p className="text-sm text-[var(--muted-foreground)]">Your account is not authorized to access this module. Contact your Super Admin.</p>
       </div>

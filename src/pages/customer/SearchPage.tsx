@@ -60,7 +60,7 @@ export default function SearchPage() {
                   const canBuy = product.inStock && selectedVariant.stock > 0;
                   const hasReviews = product.reviews > 0;
                   return (
-                    <div key={product.id} className="group flex flex-col overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border)] bg-white transition-all duration-200 hover:-translate-y-1 hover:shadow-lg">
+                    <div key={product.id} className="group flex flex-col overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--card)] transition-all duration-200 hover:-translate-y-1 hover:shadow-lg">
                       <div className="relative aspect-square w-full shrink-0 overflow-hidden bg-[var(--secondary)]">
                         <img src={safeImage(product.image, product.name)} alt={product.name} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
                         {product.badge && <div className="absolute top-2 left-2"><Badge variant="rose" className="text-[10px]">{product.badge}</Badge></div>}

@@ -148,7 +148,7 @@ export default function AdminActivityLog() {
         </div>
         {error && <p role="alert" className="text-sm text-red-600">Unable to load activity logs: {error}</p>}
 
-        <section className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-5">
+        <section className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-5">
           <div className="mb-4">
             <h2 className="font-semibold text-sm">Staff and Administrator Activity</h2>
             <p className="text-xs text-[var(--muted-foreground)] mt-1">Super administrators, beauty administrators, and beauty staff.</p>

@@ -4,7 +4,20 @@
     <!-- figma:head-start -->
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
     <title><!-- figma:title --></title>
+    <script>
+      (function () {
+        try {
+          var theme = localStorage.getItem('pgbeauty-theme');
+          var meta = document.querySelector('meta[name="color-scheme"]');
+          var isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var resolved = theme === 'system' || !theme ? (isDark ? 'dark' : 'light') : theme;
+          if (meta) meta.content = resolved;
+          if (resolved === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+        } catch (e) {}
+      })();
+    </script>
     <!-- figma:head-end -->
   </head>
   <body>

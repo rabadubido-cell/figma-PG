@@ -155,11 +155,11 @@ export default function ProductModal({ product, onClose }: Props) {
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
 
       {/* Modal */}
-      <div className="relative flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border)] bg-white shadow-2xl animate-fade-in">
+      <div className="relative flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--card)] shadow-2xl animate-fade-in">
         {/* Close */}
         <button
           onClick={onClose}
-          className="absolute right-3.5 top-3.5 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border)] bg-white/95 text-[var(--foreground)] shadow-sm transition-colors hover:bg-[var(--foreground)] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+          className="absolute right-3.5 top-3.5 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--card)]/95 text-[var(--foreground)] shadow-sm transition-colors hover:bg-[var(--foreground)] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
         >
           <X size={16} />
         </button>
@@ -193,8 +193,8 @@ export default function ProductModal({ product, onClose }: Props) {
                 />
                 {safeImgs.length > 1 && (
                   <div className="absolute bottom-3 right-3 flex gap-1">
-                    <button onClick={() => setActiveImg(i => (i - 1 + safeImgs.length) % safeImgs.length)} className="w-8 h-8 rounded-full bg-white/90 flex items-center justify-center shadow text-sm hover:bg-white transition-colors"><ChevronLeft size={16} /></button>
-                    <button onClick={() => setActiveImg(i => (i + 1) % safeImgs.length)} className="w-8 h-8 rounded-full bg-white/90 flex items-center justify-center shadow text-sm hover:bg-white transition-colors"><ChevronRight size={16} /></button>
+                    <button onClick={() => setActiveImg(i => (i - 1 + safeImgs.length) % safeImgs.length)} className="w-8 h-8 rounded-full bg-[var(--card)]/90 flex items-center justify-center shadow text-sm hover:bg-[var(--card)] transition-colors"><ChevronLeft size={16} /></button>
+                    <button onClick={() => setActiveImg(i => (i + 1) % safeImgs.length)} className="w-8 h-8 rounded-full bg-[var(--card)]/90 flex items-center justify-center shadow text-sm hover:bg-[var(--card)] transition-colors"><ChevronRight size={16} /></button>
                   </div>
                 )}
               </div>
@@ -366,7 +366,7 @@ export default function ProductModal({ product, onClose }: Props) {
                   <div key={r.stars} className="flex items-center gap-2 text-xs">
                     <span className="w-8 flex-shrink-0 text-right text-[var(--muted-foreground)]">{r.stars}★</span>
                     <div className="flex-1 h-2 bg-[var(--muted)] rounded-full overflow-hidden">
-                      <div className="h-full rounded-full bg-amber-400" style={{ width: `${reviews.length ? (r.count / reviews.length) * 100 : 0}%` }} />
+                      <div className="h-full rounded-full bg-[var(--warning-fg)]" style={{ width: `${reviews.length ? (r.count / reviews.length) * 100 : 0}%` }} />
                     </div>
                     <span className="text-[var(--muted-foreground)] w-10 flex-shrink-0">({r.count.toLocaleString()})</span>
                   </div>
@@ -413,13 +413,13 @@ export default function ProductModal({ product, onClose }: Props) {
                     return <button key={value} type="button" onClick={() => setReviewRating(value)} aria-label={`${value} star${value === 1 ? '' : 's'}`} aria-pressed={reviewRating === value} className="rounded p-1 text-amber-500 hover:bg-[var(--secondary)] focus-visible:outline-2 focus-visible:outline-[var(--primary)]"><Star size={20} fill={value <= reviewRating ? 'currentColor' : 'none'} /></button>;
                   })}
                 </div>
-                <textarea required minLength={10} maxLength={1200} value={reviewText} onChange={event => setReviewText(event.target.value)} placeholder="Share your experience (10–1200 characters)" rows={4} className="w-full resize-y rounded-[var(--radius-inner)] border border-[var(--border)] bg-white px-3 py-2 text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]" />
+                <textarea required minLength={10} maxLength={1200} value={reviewText} onChange={event => setReviewText(event.target.value)} placeholder="Share your experience (10–1200 characters)" rows={4} className="w-full resize-y rounded-[var(--radius-inner)] border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]" />
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <span className="text-xs text-[var(--muted-foreground)]">{reviewText.length}/1200</span>
                   <Button type="submit" size="sm" loading={reviewSaving} disabled={reviewText.trim().length < 10}>Submit Review</Button>
                 </div>
                 {reviewError && <p role="alert" className="text-sm text-red-600">{reviewError}</p>}
-                {reviewNotice && <p role="status" className="text-sm text-emerald-700">{reviewNotice}</p>}
+                {reviewNotice && <p role="status" className="text-sm text-[var(--success-fg)]">{reviewNotice}</p>}
               </form> : <p className="text-sm text-[var(--muted-foreground)]"><Link to="/login" className="font-medium text-[var(--primary)] underline">Sign in</Link> to leave a review after your order is delivered.</p>}
             </div>
           </div>

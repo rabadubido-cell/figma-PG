@@ -164,7 +164,7 @@ export default function CategoryPage() {
               <select
                 value={sort}
                 onChange={(e) => setSort(e.target.value)}
-                className="appearance-none pl-3 pr-8 py-2 text-sm border border-[var(--border)] rounded-[var(--radius)] bg-white focus:outline-none focus:ring-2 focus:ring-[var(--ring)] cursor-pointer"
+                className="appearance-none pl-3 pr-8 py-2 text-sm border border-[var(--border)] rounded-[var(--radius)] bg-[var(--card)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)] cursor-pointer"
               >
                 {sortOptions.map((o) => (
                   <option key={o}>{o}</option>
@@ -180,7 +180,7 @@ export default function CategoryPage() {
 
         <div className="flex gap-6">
           <aside className="hidden md:block w-56 flex-shrink-0">
-            <div className="sticky top-24 bg-white rounded-[var(--radius-xl)] border border-[var(--border)] p-5">
+            <div className="sticky top-24 bg-[var(--card)] rounded-[var(--radius-xl)] border border-[var(--border)] p-5">
               <h2 className="font-semibold mb-4 flex items-center gap-2">
                 <Filter size={15} /> Filters
               </h2>
@@ -194,7 +194,7 @@ export default function CategoryPage() {
                 className="absolute inset-0 bg-black/40"
                 onClick={() => setFilterOpen(false)}
               />
-              <div className="relative ml-auto w-72 bg-white h-full overflow-y-auto p-5">
+              <div className="relative ml-auto w-72 bg-[var(--card)] h-full overflow-y-auto p-5">
                 <div className="flex items-center justify-between mb-6">
                   <h2 className="font-semibold">Filters</h2>
                   <button onClick={() => setFilterOpen(false)}>
@@ -243,7 +243,7 @@ export default function CategoryPage() {
                         setModalProduct(product)
                       }
                     }}
-                    className="group bg-white rounded-[var(--radius-xl)] border border-[var(--border)] overflow-hidden hover:shadow-lg hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col"
+                    className="group bg-[var(--card)] rounded-[var(--radius-xl)] border border-[var(--border)] overflow-hidden hover:shadow-lg hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col"
                   >
                     <div
                       role="button"
@@ -279,7 +279,7 @@ export default function CategoryPage() {
                         </div>
                       )}
                       {!product.inStock && (
-                        <div className="absolute inset-0 bg-white/70 flex items-center justify-center">
+                        <div className="absolute inset-0 bg-[var(--card)]/70 flex items-center justify-center">
                           <span className="text-xs font-medium text-[var(--muted-foreground)]">
                             Out of Stock
                           </span>
@@ -291,7 +291,7 @@ export default function CategoryPage() {
                           e.stopPropagation()
                           toggleWishlist(product.id)
                         }}
-                        className="absolute top-2 right-2 flex h-9 w-9 items-center justify-center rounded-full bg-white text-[var(--primary)] shadow-sm transition-colors hover:bg-[var(--rose-light)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                        className="absolute top-2 right-2 flex h-9 w-9 items-center justify-center rounded-full bg-[var(--card)] text-[var(--primary)] shadow-sm transition-colors hover:bg-[var(--rose-light)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
                         aria-label={wishlist.includes(product.id) ? `Remove ${product.name} from wishlist` : `Add ${product.name} to wishlist`}
                       >
                         <Heart size={15} fill={wishlist.includes(product.id) ? 'currentColor' : 'none'} aria-hidden="true" />

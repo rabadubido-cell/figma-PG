@@ -926,7 +926,7 @@ export default function AdminProducts() {
         </div>
 
         {error && <p className="text-sm text-red-600">{error}</p>}
-        <div className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-5">
+        <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-5">
           <DataTable
             data={productList.filter(product => showArchived ? product.status === 'Archived' : product.status !== 'Archived') as any}
             emptyMessage={loading ? <LoadingState message="Hang tight, loading products…" /> : 'No products found.'}
@@ -952,14 +952,14 @@ export default function AdminProducts() {
                 <div className="flex gap-1">
                   {showArchived ? (
                     <>
-                      <button onClick={() => void restoreProduct(row as AdminProduct)} className="p-1.5 hover:bg-emerald-50 rounded transition-colors text-[var(--muted-foreground)] hover:text-emerald-600" title="Restore" aria-label={`Restore ${row.name}`}><RotateCcw size={14} /></button>
-                      <button onClick={() => setPermanentDeleteId(row.id)} className="p-1.5 hover:bg-red-50 rounded transition-colors text-[var(--muted-foreground)] hover:text-red-500" title="Delete permanently" aria-label={`Delete ${row.name} permanently`}><Trash2 size={14} /></button>
+                      <button onClick={() => void restoreProduct(row as AdminProduct)} className="p-1.5 hover:bg-[var(--success-bg)]/20 rounded transition-colors text-[var(--muted-foreground)] hover:text-[var(--success-fg)]" title="Restore" aria-label={`Restore ${row.name}`}><RotateCcw size={14} /></button>
+                      <button onClick={() => setPermanentDeleteId(row.id)} className="p-1.5 hover:bg-[var(--danger-bg)]/20 rounded transition-colors text-[var(--muted-foreground)] hover:text-[var(--danger-fg)]" title="Delete permanently" aria-label={`Delete ${row.name} permanently`}><Trash2 size={14} /></button>
                     </>
                   ) : (
                     <>
                       <button onClick={() => openEdit(row as AdminProduct)} className="p-1.5 hover:bg-[var(--secondary)] rounded transition-colors text-[var(--muted-foreground)] hover:text-[var(--foreground)]" title="Edit"><Edit2 size={14} /></button>
-                      <button onClick={() => openDiscount(row as AdminProduct)} className="p-1.5 hover:bg-amber-50 rounded transition-colors text-[var(--muted-foreground)] hover:text-amber-600" title="Set Discount / Sale" aria-label={`Set discount for ${row.name}`}><Tag size={14} /></button>
-                      <button onClick={() => setArchiveId(row.id)} className="p-1.5 hover:bg-red-50 rounded transition-colors text-[var(--muted-foreground)] hover:text-red-500" title="Archive" aria-label={`Archive ${row.name}`}><Trash2 size={14} /></button>
+                      <button onClick={() => openDiscount(row as AdminProduct)} className="p-1.5 hover:bg-[var(--warning-bg)]/20 rounded transition-colors text-[var(--muted-foreground)] hover:text-[var(--warning-fg)]" title="Set Discount / Sale" aria-label={`Set discount for ${row.name}`}><Tag size={14} /></button>
+                      <button onClick={() => setArchiveId(row.id)} className="p-1.5 hover:bg-[var(--danger-bg)]/20 rounded transition-colors text-[var(--muted-foreground)] hover:text-[var(--danger-fg)]" title="Archive" aria-label={`Archive ${row.name}`}><Trash2 size={14} /></button>
                     </>
                   )}
                 </div>
@@ -994,7 +994,7 @@ export default function AdminProducts() {
                         value={vi.name}
                         onChange={(e) => updateVariantInput(i, 'name', e.target.value)}
                         placeholder="e.g. 100ml"
-                        className="w-full rounded border border-[var(--border)] bg-white px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
+                        className="w-full rounded border border-[var(--border)] bg-[var(--card)] px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
                       />
                     </div>
                     <div className="flex flex-col">
@@ -1006,7 +1006,7 @@ export default function AdminProducts() {
                         value={vi.price}
                         onChange={(e) => updateVariantInput(i, 'price', e.target.value)}
                         placeholder="0.00"
-                        className="w-full rounded border border-[var(--border)] bg-white px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
+                        className="w-full rounded border border-[var(--border)] bg-[var(--card)] px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
                       />
                     </div>
                     <div className="flex flex-col">
@@ -1018,7 +1018,7 @@ export default function AdminProducts() {
                         value={vi.stock}
                         onChange={(e) => updateVariantInput(i, 'stock', e.target.value)}
                         placeholder="0"
-                        className="w-full rounded border border-[var(--border)] bg-white px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
+                        className="w-full rounded border border-[var(--border)] bg-[var(--card)] px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
                       />
                     </div>
                     <div className="flex flex-col">
@@ -1028,7 +1028,7 @@ export default function AdminProducts() {
                         value={vi.expiryDate}
                         onChange={(e) => updateVariantInput(i, 'expiryDate', e.target.value)}
                         title="Required. Dates within 60 days are Near Expiry; today or earlier is Expired — both are hidden from customers."
-                        className="w-full rounded border border-[var(--border)] bg-white px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
+                        className="w-full rounded border border-[var(--border)] bg-[var(--card)] px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
                       />
                       {vi.expiryDate && (
                         <span className="mt-1">
@@ -1043,7 +1043,7 @@ export default function AdminProducts() {
                         disabled={variantInputs.length <= 1}
                         title={`Remove variant ${i + 1}`}
                         aria-label={`Remove variant ${i + 1}`}
-                        className="p-1.5 rounded text-[var(--muted-foreground)] transition-colors hover:bg-red-50 hover:text-red-500 disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-[var(--muted-foreground)]"
+                        className="p-1.5 rounded text-[var(--muted-foreground)] transition-colors hover:bg-[var(--danger-bg)] hover:text-[var(--danger-fg)] disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-[var(--muted-foreground)]"
                       >
                         <X size={14} />
                       </button>
@@ -1244,11 +1244,11 @@ export default function AdminProducts() {
               <table className="w-full text-sm">
                 <thead ref={varHeadRef}>
                   <tr className="text-left text-xs uppercase text-[var(--muted-foreground)]">
-                    <th className="sticky top-0 z-10 bg-white border-b border-[var(--border)] py-2 pr-3">Variant</th>
-                    <th className="sticky top-0 z-10 bg-white border-b border-[var(--border)] py-2 pr-3">SKU</th>
-                    <th className="sticky top-0 z-10 bg-white border-b border-[var(--border)] py-2 pr-3 text-right">Price</th>
-                    <th className="sticky top-0 z-10 bg-white border-b border-[var(--border)] py-2 pr-3">Expiry</th>
-                    <th className="sticky top-0 z-10 bg-white border-b border-[var(--border)] py-2 text-right">Stock</th>
+                    <th className="sticky top-0 z-10 bg-[var(--card)] border-b border-[var(--border)] py-2 pr-3">Variant</th>
+                    <th className="sticky top-0 z-10 bg-[var(--card)] border-b border-[var(--border)] py-2 pr-3">SKU</th>
+                    <th className="sticky top-0 z-10 bg-[var(--card)] border-b border-[var(--border)] py-2 pr-3 text-right">Price</th>
+                    <th className="sticky top-0 z-10 bg-[var(--card)] border-b border-[var(--border)] py-2 pr-3">Expiry</th>
+                    <th className="sticky top-0 z-10 bg-[var(--card)] border-b border-[var(--border)] py-2 text-right">Stock</th>
                   </tr>
                 </thead>
                 <tbody ref={varBodyRef} className="whitespace-nowrap">
@@ -1284,7 +1284,7 @@ export default function AdminProducts() {
                             <span className="text-xs text-[var(--muted-foreground)]">—</span>
                           )}
                         </td>
-                        <td className={`py-2 text-right font-mono ${stock === 0 ? 'text-red-500' : stock < 10 ? 'text-amber-600' : 'text-[var(--foreground)]'}`}>{stock}</td>
+                        <td className={`py-2 text-right font-mono ${stock === 0 ? 'text-[var(--danger-fg)]' : stock < 10 ? 'text-[var(--warning-fg)]' : 'text-[var(--foreground)]'}`}>{stock}</td>
                       </tr>
                     );
                   })}

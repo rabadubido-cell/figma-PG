@@ -7,6 +7,7 @@ import { useCart } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
 import { Badge, Button, StarRating, Tabs, Breadcrumb, LoadingState } from '../../components/ui';
 import CustomerNav from '../../components/CustomerNav';
+import { useTheme } from '../../context/ThemeContext';
 import { safeImage } from '../../lib/image';
 import { supabase } from '../../lib/supabase';
 import { recordCustomerInteraction } from '../../lib/recommendations';
@@ -26,6 +27,7 @@ export default function ProductDetailPage() {
   const { products, loading, error } = useCatalog();
   const product = products.find(p => p.id === id);
   const { user } = useAuth();
+  const { resolvedTheme } = useTheme();
   useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }); }, [id]);
   useEffect(() => {
     if (!product || !user?.id) return;
@@ -123,8 +125,8 @@ export default function ProductDetailPage() {
               <img src={safeImgs[activeImg]} alt={product.name} className="w-full h-full object-cover" />
               {safeImgs.length > 1 && (
                 <>
-                  <button onClick={() => setActiveImg(i => (i - 1 + safeImgs.length) % safeImgs.length)} className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center shadow-md hover:bg-white transition-colors"><ChevronLeft size={18} /></button>
-                  <button onClick={() => setActiveImg(i => (i + 1) % safeImgs.length)} className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center shadow-md hover:bg-white transition-colors"><ChevronRight size={18} /></button>
+                  <button onClick={() => setActiveImg(i => (i - 1 + safeImgs.length) % safeImgs.length)} className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-[var(--card)]/90 backdrop-blur-sm flex items-center justify-center shadow-md hover:bg-[var(--card)] transition-colors"><ChevronLeft size={18} /></button>
+                  <button onClick={() => setActiveImg(i => (i + 1) % safeImgs.length)} className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-[var(--card)]/90 backdrop-blur-sm flex items-center justify-center shadow-md hover:bg-[var(--card)] transition-colors"><ChevronRight size={18} /></button>
                 </>
               )}
               {product.badge && <div className="absolute top-4 left-4"><Badge variant="rose">{product.badge}</Badge></div>}
@@ -160,7 +162,7 @@ export default function ProductDetailPage() {
             </div>
 
             {/* Stock status */}
-            <div className={`flex items-center gap-2 mb-5 text-sm ${canBuy ? variantStock < 10 ? 'text-amber-600' : 'text-emerald-600' : 'text-red-600'}`}>
+            <div className={`flex items-center gap-2 mb-5 text-sm ${canBuy ? variantStock < 10 ? resolvedTheme === 'dark' ? 'text-amber-400' : 'text-amber-600' : resolvedTheme === 'dark' ? 'text-emerald-400' : 'text-emerald-600' : resolvedTheme === 'dark' ? 'text-red-400' : 'text-red-600'}`}>
               {canBuy ? (
                 <><Check size={14} /> {variantStock < 10 ? `Only ${variantStock} left in stock!` : 'In Stock'}</>
               ) : (
@@ -272,7 +274,7 @@ export default function ProductDetailPage() {
                         return (
                           <div key={star} className="flex items-center gap-2 text-xs">
                             <span className="w-6 text-[var(--muted-foreground)]">{star}★</span>
-                            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white">
+                            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--muted)]">
                               <div className="h-full rounded-full bg-[var(--primary)]" style={{ width: `${percent}%` }} />
                             </div>
                             <span className="w-5 text-right text-[var(--muted-foreground)]">{count}</span>
@@ -317,7 +319,7 @@ export default function ProductDetailPage() {
             <h2 className="font-display text-2xl mb-6">You May Also Like</h2>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               {relatedProducts.map(p => (
-                <Link key={p.id} to={`/product/${p.id}`} className="group bg-white rounded-[var(--radius-xl)] border border-[var(--border)] overflow-hidden hover:shadow-md transition-all">
+                <Link key={p.id} to={`/product/${p.id}`} className="group bg-[var(--card)] rounded-[var(--radius-xl)] border border-[var(--border)] overflow-hidden hover:shadow-md transition-all">
                   <div className="aspect-square bg-[var(--secondary)] overflow-hidden">
                     <img src={safeImage(p.image, p.name)} alt={p.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                   </div>
@@ -334,7 +336,7 @@ export default function ProductDetailPage() {
       </div>
 
       {/* Sticky ATC bar (mobile) */}
-      <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-[var(--border)] p-4 flex items-center gap-3 md:hidden z-30">
+      <div className="fixed bottom-0 left-0 right-0 bg-[var(--card)] border-t border-[var(--border)] p-4 flex items-center gap-3 md:hidden z-30">
         <div className="flex-1 min-w-0">
           <div className="text-xs text-[var(--muted-foreground)] truncate">{product.name}{selectedVariant.label ? ` · ${selectedVariant.label}` : ''}</div>
           <div className="font-bold">₱{selectedVariant.price.toFixed(2)}</div>

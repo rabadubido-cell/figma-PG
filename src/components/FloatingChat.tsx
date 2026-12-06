@@ -169,7 +169,7 @@ export default function FloatingChat({
 
       {isOpen ? (
         /* OPEN CHAT WINDOW */
-        <div className="w-[320px] sm:w-[340px] overflow-hidden rounded-2xl bg-white shadow-[0_12px_40px_rgba(0,0,0,0.16)] ring-1 ring-black/5 animate-in fade-in slide-in-from-bottom-2 duration-200">
+        <div className="w-[320px] sm:w-[340px] overflow-hidden rounded-2xl bg-[var(--card)] shadow-[0_12px_40px_rgba(0,0,0,0.16)] ring-1 ring-black/5 animate-in fade-in slide-in-from-bottom-2 duration-200">
 
           {/* Header */}
           <div className={`flex items-center justify-between gap-3 px-4 py-3 ${
@@ -178,7 +178,7 @@ export default function FloatingChat({
               : 'bg-slate-900 text-white'
           }`}>
             <div className="flex items-center gap-3 min-w-0">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--card)]/15">
                 {variant === 'ai' ? <Sparkles size={17} /> : <Headphones size={17} />}
               </div>
 
@@ -191,7 +191,7 @@ export default function FloatingChat({
             <button
               type="button"
               onClick={() => setIsOpen(false)}
-              className="rounded-lg p-2 transition hover:bg-white/15"
+              className="rounded-lg p-2 transition hover:bg-[var(--card)]/15"
               aria-label="Close chat"
             >
               <X size={17} />
@@ -206,7 +206,7 @@ export default function FloatingChat({
                 className={`flex ${item.sender === 'user' ? 'justify-end' : 'justify-start'}`}
               >
                 <div
-                  className={`max-w-[85%] rounded-2xl px-3 py-2.5 text-sm leading-relaxed ${item.sender === 'user' ? 'rounded-br-md bg-[var(--primary)] text-white' : 'rounded-bl-md bg-white text-[var(--foreground)] shadow-sm'}`}
+                  className={`max-w-[85%] rounded-2xl px-3 py-2.5 text-sm leading-relaxed ${item.sender === 'user' ? 'rounded-br-md bg-[var(--primary)] text-white' : 'rounded-bl-md bg-[var(--card)] text-[var(--foreground)] shadow-sm'}`}
                 >
                   {item.text}
                 </div>
@@ -215,7 +215,7 @@ export default function FloatingChat({
           </div>
 
           {/* Message Input */}
-          <div className="flex items-center gap-2 border-t border-[var(--border)] bg-white p-3">
+          <div className="flex items-center gap-2 border-t border-[var(--border)] bg-[var(--card)] p-3">
             <input
               value={message}
               onChange={(e) => setMessage(e.target.value)}

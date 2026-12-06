@@ -5,10 +5,10 @@ import { X, Check, AlertCircle, Info, ChevronDown, ChevronUp, Search, LoaderCirc
 type BadgeVariant = 'default' | 'success' | 'warning' | 'danger' | 'info' | 'muted' | 'rose';
 const badgeStyles: Record<BadgeVariant, string> = {
   default: 'bg-[var(--secondary)] text-[var(--secondary-foreground)]',
-  success: 'bg-emerald-50 text-emerald-700',
-  warning: 'bg-amber-50 text-amber-700',
-  danger: 'bg-red-50 text-red-700',
-  info: 'bg-blue-50 text-blue-700',
+  success: 'bg-[var(--success-bg)] text-[var(--success-fg)]',
+  warning: 'bg-[var(--warning-bg)] text-[var(--warning-fg)]',
+  danger: 'bg-[var(--danger-bg)] text-[var(--danger-fg)]',
+  info: 'bg-[var(--info-bg)] text-[var(--info-fg)]',
   muted: 'bg-[var(--muted)] text-[var(--muted-foreground)]',
   rose: 'bg-[var(--rose-light)] text-[var(--rose)]',
 };
@@ -76,10 +76,10 @@ export function Input({
         {icon && <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted-foreground)]">{icon}</span>}
         <input
           {...props}
-          className={`w-full rounded-[var(--radius-inner)] border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)] focus:border-transparent transition-all ${icon ? 'pl-10' : ''} ${error ? 'border-red-500 focus:ring-red-500' : ''}`}
+          className={`w-full rounded-[var(--radius-inner)] border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)] focus:border-transparent transition-all ${icon ? 'pl-10' : ''} ${error ? 'border-[var(--danger-fg)] focus:ring-[var(--danger-fg)]' : ''}`}
         />
       </div>
-      {error && <p className="text-xs text-red-600 flex items-center gap-1"><AlertCircle size={12} />{error}</p>}
+      {error && <p className="text-xs text-[var(--danger-fg)] flex items-center gap-1"><AlertCircle size={12} />{error}</p>}
       {hint && !error && <p className="text-xs text-[var(--muted-foreground)]">{hint}</p>}
     </div>
   );
@@ -96,7 +96,7 @@ export function Select({
       {label && <label className="text-sm font-medium">{label}</label>}
       <select
         {...props}
-        className={`w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ring)] transition-all ${error ? 'border-red-500' : ''}`}
+        className={`w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)] transition-all ${error ? 'border-[var(--danger-fg)]' : ''}`}
       >
         {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
@@ -150,7 +150,7 @@ export function ToastContainer({ toasts, onRemove }: { toasts: ToastData[]; onRe
   return (
     <div className="fixed bottom-6 right-6 z-[100] flex flex-col gap-2">
       {toasts.map(t => (
-        <div key={t.id} className={`flex items-center gap-3 px-4 py-3 rounded-[var(--radius)] shadow-lg text-sm font-medium animate-fade-in ${t.type === 'success' ? 'bg-emerald-600 text-white' : t.type === 'error' ? 'bg-red-600 text-white' : 'bg-[var(--slate-admin)] text-white'}`}>
+        <div key={t.id} className={`flex items-center gap-3 px-4 py-3 rounded-[var(--radius)] shadow-lg text-sm font-medium animate-fade-in ${t.type === 'success' ? 'bg-[var(--success-bg)] text-[var(--success-fg)]' : t.type === 'error' ? 'bg-[var(--danger-bg)] text-[var(--danger-fg)]' : 'bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)]'}`}>
           {t.type === 'success' ? <Check size={16} /> : t.type === 'error' ? <AlertCircle size={16} /> : <Info size={16} />}
           {t.message}
           <button onClick={() => onRemove(t.id)} className="ml-2 opacity-70 hover:opacity-100"><X size={14} /></button>
@@ -349,7 +349,7 @@ export function Stepper({ steps, current }: { steps: string[]; current: number }
       {steps.map((step, i) => (
         <React.Fragment key={i}>
           <div className="flex flex-col items-center gap-1.5 flex-1">
-            <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold border-2 transition-all ${i < current ? 'bg-[var(--primary)] border-[var(--primary)] text-white' : i === current ? 'bg-white border-[var(--primary)] text-[var(--primary)]' : 'bg-white border-[var(--border)] text-[var(--muted-foreground)]'}`}>
+            <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold border-2 transition-all ${i < current ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--primary-foreground)]' : i === current ? 'bg-[var(--card)] border-[var(--primary)] text-[var(--primary)]' : 'bg-[var(--card)] border-[var(--border)] text-[var(--muted-foreground)]'}`}>
               {i < current ? <Check size={14} /> : i + 1}
             </div>
             <span className={`text-xs font-medium whitespace-nowrap ${i === current ? 'text-[var(--primary)]' : i < current ? 'text-[var(--foreground)]' : 'text-[var(--muted-foreground)]'}`}>{step}</span>
@@ -497,7 +497,7 @@ export function RangeSlider({ min, max, value, onChange, label }: {
       onKeyDown={handleThumbKeyDown(index)}
       onPointerDown={event => { event.preventDefault(); event.stopPropagation(); setDragging(index); }}
       style={{ left: pos(value[index]) }}
-      className="absolute top-1/2 z-10 h-4 w-4 -translate-x-1/2 -translate-y-1/2 cursor-grab rounded-full border-2 border-[var(--primary)] bg-white shadow transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] active:scale-110 active:cursor-grabbing"
+      className="absolute top-1/2 z-10 h-4 w-4 -translate-x-1/2 -translate-y-1/2 cursor-grab rounded-full border-2 border-[var(--primary)] bg-[var(--card)] shadow transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] active:scale-110 active:cursor-grabbing"
     />
   );
 
@@ -549,7 +549,7 @@ export function PriceSlider({ min = 0, max = 1000, step = 10, value, onChange, l
         aria-label={label}
         onChange={event => onChange(Number(event.target.value))}
         style={{ background: `linear-gradient(to right, var(--primary) 0%, var(--primary) ${percent}%, var(--muted) ${percent}%, var(--muted) 100%)` }}
-        className="h-2 w-full cursor-pointer appearance-none rounded-full outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-[var(--ring)] [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:cursor-grab [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-[var(--primary)] [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:shadow [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:cursor-grab [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-[var(--primary)] [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow"
+        className="h-2 w-full cursor-pointer appearance-none rounded-full outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-[var(--ring)] [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:cursor-grab [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-[var(--primary)] [&::-moz-range-thumb]:bg-[var(--card)] [&::-moz-range-thumb]:shadow [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:cursor-grab [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-[var(--primary)] [&::-webkit-slider-thumb]:bg-[var(--card)] [&::-webkit-slider-thumb]:shadow"
       />
       <div className="flex justify-between text-xs text-[var(--muted-foreground)]">
         <span>₱{min.toLocaleString('en-PH')}</span>

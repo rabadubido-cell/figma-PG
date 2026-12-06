@@ -164,11 +164,11 @@ export default function CartCheckoutPage() {
         <Breadcrumb items={[{ label: 'Home', href: '/' }, { label: 'Cart' }]} />
         <h1 className="font-display text-3xl mt-4 mb-8">Shopping Cart</h1>
         {cartIssues.length > 0 && (
-          <div className="mb-6 rounded-[var(--radius-lg)] border border-amber-300 bg-amber-50 p-4">
-            <p className="text-sm font-semibold text-amber-900 mb-2">Some items can't be checked out</p>
+          <div className="mb-6 rounded-[var(--radius-lg)] border border-[var(--warning-fg)]/30 bg-[var(--warning-bg)] p-4">
+            <p className="text-sm font-semibold text-[var(--warning-fg)] mb-2">Some items can't be checked out</p>
             <ul className="flex flex-col gap-2">
               {cartIssues.map(issue => (
-                <li key={issue.key} className="flex items-center justify-between gap-3 text-xs text-amber-900">
+                <li key={issue.key} className="flex items-center justify-between gap-3 text-xs text-[var(--warning-fg)]">
                   <span>{issue.message}</span>
                   <button onClick={() => removeFromCart(issue.key)} className="font-semibold underline flex-shrink-0">Remove</button>
                 </li>
@@ -187,7 +187,7 @@ export default function CartCheckoutPage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             <div className="lg:col-span-2 flex flex-col gap-3">
               {cart.map(item => (
-                <div key={item.key} className="flex items-center gap-4 bg-white p-4 rounded-[var(--radius-xl)] border border-[var(--border)]">
+                <div key={item.key} className="flex items-center gap-4 bg-[var(--card)] p-4 rounded-[var(--radius-xl)] border border-[var(--border)]">
                   <img src={safeImage(item.image, item.name)} alt={item.name} className="w-20 h-20 object-cover rounded-[var(--radius-lg)] bg-[var(--secondary)] flex-shrink-0" />
                   <div className="flex-1 min-w-0">
                     <div className="text-xs text-[var(--muted-foreground)] mb-0.5">{item.brand}</div>
@@ -208,18 +208,18 @@ export default function CartCheckoutPage() {
                 </div>
               ))}
             </div>
-            <div className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-5 h-fit sticky top-24">
+            <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-5 h-fit sticky top-24">
               <h2 className="font-semibold mb-4">Order Summary</h2>
               <div className="flex flex-col gap-2 text-sm mb-4">
                 <div className="flex justify-between"><span className="text-[var(--muted-foreground)]">Subtotal ({cartCount} items)</span><span>{peso(cartTotal)}</span></div>
-                <div className="flex justify-between"><span className="text-[var(--muted-foreground)]">Shipping</span><span className="text-emerald-600">{shippingFee === 0 ? 'Free' : peso(shippingFee)}</span></div>
+                <div className="flex justify-between"><span className="text-[var(--muted-foreground)]">Shipping</span><span className="text-[var(--success-fg)]">{shippingFee === 0 ? 'Free' : peso(shippingFee)}</span></div>
                 <div className="flex justify-between"><span className="text-[var(--muted-foreground)]">VAT (12%)</span><span>{peso(tax)}</span></div>
               </div>
               <div className="border-t border-[var(--border)] pt-3 mb-4">
                 <div className="flex justify-between font-bold text-base"><span>Total</span><span>{peso(grandTotal)}</span></div>
               </div>
               {shippingFee > 0 && <p className="text-xs text-[var(--muted-foreground)] mb-3">Add {peso(FREE_SHIPPING_THRESHOLD - cartTotal)} more for free shipping!</p>}
-              <Button className="w-full" size="lg" disabled={cartIssues.length > 0} onClick={() => setView('checkout')}>Proceed to Checkout</Button>
+              <Button className="w-full" size="lg" disabled={submitting || cartIssues.length > 0} onClick={() => setView('checkout')}>{submitting ? 'Proceeding...' : 'Proceed to Checkout'}</Button>
               <div className="mt-3 flex items-center justify-center gap-2 text-xs text-[var(--muted-foreground)]">
                 <CreditCard size={12} /> Secure checkout
               </div>
@@ -237,12 +237,12 @@ export default function CartCheckoutPage() {
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8">
         <h1 className="font-display text-3xl mb-8">Checkout</h1>
         <Stepper steps={STEPS} current={step} />
-        {error && <div className="mt-4 px-4 py-3 bg-red-50 border border-red-200 rounded-[var(--radius)] text-sm text-red-700">{error}</div>}
+        {error && <div className="mt-4 px-4 py-3 bg-[var(--danger-bg)] border border-[var(--danger-fg)]/30 rounded-[var(--radius)] text-sm text-[var(--danger-fg)]">{error}</div>}
 
         <div className="mt-8 grid grid-cols-1 lg:grid-cols-5 gap-6">
           <div className="lg:col-span-3">
             {step === 0 && (
-              <div className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-6">
+              <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-6">
                 <h2 className="font-semibold mb-4 flex items-center gap-2"><MapPin size={16} className="text-[var(--primary)]" /> Shipping Information</h2>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <Input label="Full Name" placeholder="Maria Santos" value={shipping.name} onChange={e => setShipping(p => ({ ...p, name: e.target.value }))} className="sm:col-span-2" />
@@ -257,7 +257,7 @@ export default function CartCheckoutPage() {
             )}
 
             {step === 1 && (
-              <div className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-6">
+              <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-6">
                 <h2 className="font-semibold mb-4 flex items-center gap-2"><CreditCard size={16} className="text-[var(--primary)]" /> Payment Details</h2>
                 <div className="flex gap-2 mb-4">
                   <button type="button" onClick={() => setPaymentMethod('card')} className={`flex-1 border rounded-[var(--radius)] px-3 py-2 text-sm ${paymentMethod === 'card' ? 'border-[var(--primary)] text-[var(--primary)]' : 'border-[var(--border)]'}`}>Card payment</button>
@@ -275,16 +275,16 @@ export default function CartCheckoutPage() {
                   </>}
                   <div className="flex gap-3">
                     <Button variant="outline" onClick={() => setStep(0)}>Back</Button>
-                    <Button className="flex-1" onClick={placeOrder} loading={submitting} disabled={cartIssues.length > 0}>Place Order</Button>
+                    <Button className="flex-1" onClick={placeOrder} disabled={submitting || cartIssues.length > 0}>{submitting ? 'Placing Order...' : 'Place Order'}</Button>
                   </div>
                 </div>
               </div>
             )}
 
             {step === 2 && (
-              <div className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-8 text-center">
-                <div className="w-16 h-16 rounded-full bg-emerald-100 flex items-center justify-center mx-auto mb-4">
-                  <Check size={32} className="text-emerald-600" />
+              <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-8 text-center">
+                <div className="w-16 h-16 rounded-full bg-[var(--success-bg)] flex items-center justify-center mx-auto mb-4">
+                  <Check size={32} className="text-[var(--success-fg)]" />
                 </div>
                 <h2 className="font-display text-2xl mb-2">Order Confirmed!</h2>
                 <p className="text-[var(--muted-foreground)] text-sm mb-1">Order #{orderNumber}</p>
@@ -304,7 +304,7 @@ export default function CartCheckoutPage() {
 
           {/* Order summary */}
           <div className="lg:col-span-2">
-            <div className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-4">
+            <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-4">
               <h3 className="font-semibold text-sm mb-3">Order Summary</h3>
               <div className="flex flex-col gap-2 mb-3">
                 {cart.map(item => (
@@ -318,7 +318,7 @@ export default function CartCheckoutPage() {
               <div className="border-t border-[var(--border)] pt-3 text-sm">
                 <div className="flex flex-col gap-2 text-sm">
                   <div className="flex justify-between"><span className="text-[var(--muted-foreground)]">Subtotal</span><span>{peso(cartTotal)}</span></div>
-                  <div className="flex justify-between"><span className="text-[var(--muted-foreground)]">Shipping</span><span className="text-emerald-600">{shippingFee === 0 ? 'Free' : peso(shippingFee)}</span></div>
+                  <div className="flex justify-between"><span className="text-[var(--muted-foreground)]">Shipping</span><span className="text-[var(--success-fg)]">{shippingFee === 0 ? 'Free' : peso(shippingFee)}</span></div>
                   <div className="flex justify-between"><span className="text-[var(--muted-foreground)]">VAT (12%)</span><span>{peso(tax)}</span></div>
                 </div>
                 <div className="flex justify-between font-bold mt-3 pt-3 border-t border-[var(--border)]"><span>Total</span><span>{peso(grandTotal)}</span></div>

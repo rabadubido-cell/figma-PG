@@ -52,6 +52,43 @@
   --font-serif: 'DM Serif Display', Georgia, serif;
   --font-sans: 'Outfit', system-ui, sans-serif;
   --font-mono-family: 'DM Mono', 'Courier New', monospace;
+  --success-bg: #f0fdf4;
+  --success-fg: #16653a;
+  --warning-bg: #fffbeb;
+  --warning-fg: #92400e;
+  --danger-bg: #fef2f2;
+  --danger-fg: #991b1b;
+  --info-bg: #eff6ff;
+  --info-fg: #1e40af;
+  color-scheme: light dark;
+}
+
+[data-theme="dark"] {
+  --background: #0F0D0A;
+  --foreground: #F5F0EE;
+  --card: #1A1612;
+  --card-foreground: #F5F0EE;
+  --primary: #C27D8E;
+  --primary-foreground: #1C1917;
+  --secondary: #26211C;
+  --secondary-foreground: #E7DCE0;
+  --muted: #2A2420;
+  --muted-foreground: #A89C92;
+  --accent: #C27D8E;
+  --accent-foreground: #1C1917;
+  --border: #3A322C;
+  --ring: #C27D8E;
+  --rose: #C27D8E;
+  --rose-light: #2E1E22;
+  --slate-admin: #111419;
+  --success-bg: #064e3b;
+  --success-fg: #86efac;
+  --warning-bg: #78350f;
+  --warning-fg: #fcd34d;
+  --danger-bg: #450a0a;
+  --danger-fg: #fca5a5;
+  --info-bg: #1e3a8a;
+  --info-fg: #93c5fd;
 }
 
 .storefront-theme {
