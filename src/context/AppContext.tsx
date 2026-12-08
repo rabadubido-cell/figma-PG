@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, ReactNode } from 'react
 import { useAuth } from './AuthContext';
 import { supabase } from '../lib/supabase';
 import { recordCustomerInteraction } from '../lib/recommendations';
+import { useToast } from '../components/ui';
 
 export interface CartItem {
   // id = product id; variantId narrows it to one SKU of that product.
@@ -66,6 +67,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>(() => readLocalData().cart);
   const [wishlist, setWishlist] = useState<string[]>(() => readLocalData().wishlist);
   const { user } = useAuth();
+  const { add: addToast } = useToast();
 
   const persistLocalData = (nextCart: CartItem[], nextWishlist: string[]) => {
     try {
@@ -74,24 +76,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } catch {
       // Ignore storage quota issues.
     }
-  };
-
-  const mergeCart = (serverCart: CartItem[], guestCart: CartItem[]) => {
-    const merged = new Map<string, CartItem>();
-    [...guestCart, ...serverCart].forEach((item) => {
-      const existing = merged.get(item.key);
-      if (existing) {
-        merged.set(item.key, {
-          ...existing,
-          ...item,
-          qty: existing.qty + item.qty,
-          price: item.price || existing.price,
-        });
-      } else {
-        merged.set(item.key, { ...item });
-      }
-    });
-    return Array.from(merged.values());
   };
 
   useEffect(() => {
@@ -121,11 +105,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const serverWishlist = (wishlistResult.data || []).map((row: any) => row.product_id);
 
         if (serverCart.length || serverWishlist.length) {
-          const mergedCart = mergeCart(serverCart, localData.cart);
-          const mergedWishlist = Array.from(new Set([...localData.wishlist, ...serverWishlist]));
-          setCart(mergedCart);
-          setWishlist(mergedWishlist);
-          persistLocalData(mergedCart, mergedWishlist);
+          // Server cart wins on login/refresh to prevent quantity doubling.
+          setCart(serverCart);
+          setWishlist(serverWishlist);
+          persistLocalData(serverCart, serverWishlist);
         } else {
           setCart(localData.cart);
           setWishlist(localData.wishlist);
@@ -189,6 +172,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     setCart(nextCart);
     persistLocalData(nextCart, wishlist);
+
+    // Non-intrusive toast confirming the item was added.
+    addToast('success', 'Added to your bag');
 
     const nextItem = nextCart.find(i => i.key === key);
     if (nextItem) void replaceServerRow(nextItem, nextQuantity);

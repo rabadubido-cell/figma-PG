@@ -19,6 +19,7 @@ const navItems: NavItem[] = [
   { label: 'Purchases', icon: <ShoppingCart size={17} />, href: '/admin/purchases', module: 'purchases' },
   { label: 'Customers', icon: <Users size={17} />, href: '/admin/customers', module: 'customers' },
   { label: 'Sales', icon: <TrendingUp size={17} />, href: '/admin/sales', module: 'sales' },
+  { label: 'Online Orders', icon: <Package size={17} />, href: '/admin/orders', module: 'orders' },
   { label: 'Customer Insights', icon: <BarChart2 size={17} />, href: '/admin/insights', module: 'insights' },
   { label: 'Recommendations', icon: <Brain size={17} />, href: '/admin/recommendations', module: 'recommendations' },
   { label: 'Reports', icon: <FileText size={17} />, href: '/admin/reports', module: 'reports' },
@@ -38,7 +39,7 @@ export default function AdminSidebar({ children }: { children: React.ReactNode }
 
   const isActive = (href: string) => location.pathname === href;
 
-  const handleLogout = () => { logout(); navigate('/admin/login'); };
+  const handleLogout = () => { logout(); navigate('/'); };
 
   const roleLabel: Record<string, string> = {
     super_admin: 'P&G Super Administrator',
@@ -67,7 +68,7 @@ export default function AdminSidebar({ children }: { children: React.ReactNode }
         )}
       </div>
 
-      <nav className="flex-1 overflow-y-auto py-3 px-2 scrollbar-hide">
+      <nav className="flex-1 min-h-0 overflow-y-auto py-3 px-2 scrollbar-hide">
         {visibleNavItems.map(item => (
           <Link
             key={item.label}

@@ -7,7 +7,7 @@ import { Plus, Edit2, Eye, FileDown, BarChart2, Brain, Lightbulb, Users, Shoppin
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import { Button, Badge, DataTable, Modal, Input, Select, Card, EmptyState, Tabs, LoadingState } from '../../components/ui';
 import AdminSidebar from '../../components/AdminSidebar';
-import { createPurchaseOrder, createSupplierBrand, createSupplierCatalog, fetchAdminUsers, fetchCategoryOptions, fetchCustomers, fetchProductSales, fetchPurchaseCatalog, fetchPurchases, fetchRecommendationRules, fetchSuppliers, fetchTransactions, fetchSalesSummary, manageUser, receivePurchaseOrder, saveRecommendationRule, setCustomerAccountStatus, setSupplierStatus, upsertSupplier } from '../../lib/adminData';
+import { createPurchaseOrder, createSupplierBrand, createSupplierCatalog, fetchAdminUsers, fetchCategoryOptions, fetchCustomers, fetchProductSales, fetchPurchaseCatalog, fetchPurchases, fetchRecommendationRules, fetchSuppliers, fetchTransactions, fetchSalesSummary, manageUser, deleteUser, changeUserPassword, updateUserCredentials, receivePurchaseOrder, saveRecommendationRule, setCustomerAccountStatus, setSupplierStatus, upsertSupplier } from '../../lib/adminData';
 import type { PurchaseCatalogProduct } from '../../lib/adminData';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase';
 import { recommendProducts } from '../../lib/recommendations';
@@ -1518,6 +1518,11 @@ export function AdminUsers() {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ firstName: '', lastName: '', email: '', role: 'beauty_staff' });
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
+  const [passwordForm, setPasswordForm] = useState({ targetId: '', newPassword: '' });
+  const [editingUserId, setEditingUserId] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState({ name: '', email: '', role: 'beauty_staff' });
   const roleOptions = [
     { value: 'beauty_staff', label: 'Beauty Staff' },
     { value: 'beauty_admin', label: 'Beauty Administrator' },
@@ -1578,6 +1583,71 @@ export function AdminUsers() {
     }
   };
 
+  const deleteUserAccount = async (target: any) => {
+    if (target.id === user?.id) {
+      addToast('error', 'You cannot delete your own account.');
+      return;
+    }
+    if (!window.confirm(`Are you sure you want to delete ${target.name}? This action cannot be undone.`)) return;
+    try {
+      await deleteUser(target.id);
+      addToast('success', `${target.name} was deleted.`);
+      await loadData();
+    } catch (cause) {
+      addToast('error', cause instanceof Error ? cause.message : 'Unable to delete this user.');
+    }
+  };
+
+  const changeUserPassword = async (target: any) => {
+    if (target.id === user?.id) {
+      addToast('error', 'You cannot change your own password here.');
+      return;
+    }
+    setPasswordForm({ targetId: target.id, newPassword: '' });
+    setPasswordModalOpen(true);
+  };
+
+  const submitPasswordChange = async () => {
+    if (!passwordForm.newPassword || passwordForm.newPassword.length < 8) {
+      addToast('error', 'Password must be at least 8 characters.');
+      return;
+    }
+    setSaving(true);
+    try {
+      await changeUserPassword(passwordForm.targetId, passwordForm.newPassword);
+      addToast('success', 'Password changed successfully.');
+      setPasswordModalOpen(false);
+      setPasswordForm({ targetId: '', newPassword: '' });
+    } catch (cause) {
+      addToast('error', cause instanceof Error ? cause.message : 'Unable to change password.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const updateUserCredentials = async (target: any) => {
+    if (!editForm.name.trim() || !editForm.email.trim()) {
+      addToast('error', 'Name and email are required.');
+      return;
+    }
+    setSaving(true);
+    try {
+      await updateUserCredentials(target.id, {
+        email: editForm.email.trim(),
+        first_name: editForm.name.trim().split(' ')[0] || '',
+        last_name: editForm.name.trim().split(' ').slice(1).join(' ') || '',
+        role: editForm.role,
+      });
+      addToast('success', `${target.name} was updated.`);
+      setEditingUserId(null);
+      await loadData();
+    } catch (cause) {
+      addToast('error', cause instanceof Error ? cause.message : 'Unable to update user.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <AdminSidebar>
       <ToastContainer toasts={toasts} onRemove={remove} />
@@ -1591,9 +1661,34 @@ export function AdminUsers() {
           <DataTable
             data={userList as any}
             columns={[
-              { key: 'name', label: 'Name' },
-              { key: 'email', label: 'Email' },
-              { key: 'role', label: 'Role', render: (row: any) => (
+              { key: 'name', label: 'Name', sortable: false, render: (row: any) => {
+                const isEditing = editingUserId === row.id;
+                if (isEditing) {
+                  return (
+                    <Input
+                      value={editForm.name}
+                      onChange={event => setEditForm({ ...editForm, name: event.target.value })}
+                      className="w-full rounded border border-[var(--border)] bg-[var(--card)] px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
+                    />
+                  );
+                }
+                return <span className="font-medium">{row.name}</span>;
+              } },
+              { key: 'email', label: 'Email', sortable: false, render: (row: any) => {
+                const isEditing = editingUserId === row.id;
+                if (isEditing) {
+                  return (
+                    <Input
+                      type="email"
+                      value={editForm.email}
+                      onChange={event => setEditForm({ ...editForm, email: event.target.value })}
+                      className="w-full rounded border border-[var(--border)] bg-[var(--card)] px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
+                    />
+                  );
+                }
+                return <span className="text-sm text-[var(--muted-foreground)]">{row.email}</span>;
+              } },
+              { key: 'role', label: 'Role', sortable: false, render: (row: any) => (
                 <select
                   value={row.role}
                   disabled={row.id === user?.id}
@@ -1632,6 +1727,28 @@ export function AdminUsers() {
                     >
                       <RotateCcw size={14} />
                     </button>
+                    <button
+                      type="button"
+                      disabled={isSelf || row.accountStatus !== 'Active'}
+                      onClick={() => void deleteUserAccount(row)}
+                      title={isSelf ? 'You cannot delete your own account' : `Delete ${row.name}`}
+                      aria-label={`Delete ${row.name}`}
+                      className="p-1.5 rounded text-[var(--muted-foreground)] transition-colors hover:bg-[var(--danger-bg)] hover:text-[var(--danger-fg)] disabled:opacity-40 disabled:hover:bg-transparent"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                    {(user?.role === 'super_admin' || user?.role === 'beauty_admin') && (
+                      <button
+                        type="button"
+                        disabled={isSelf || row.accountStatus !== 'Active'}
+                        onClick={() => void changeUserPassword(row)}
+                        title={isSelf ? 'You cannot change your own password' : `Change ${row.name}\u2019s password`}
+                        aria-label={`Change ${row.name}\u2019s password`}
+                        className="p-1.5 rounded text-[var(--muted-foreground)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--foreground)] disabled:opacity-40 disabled:hover:bg-transparent"
+                      >
+                        <Edit2 size={14} />
+                      </button>
+                    )}
                   </div>
                 );
               }},
@@ -1639,6 +1756,13 @@ export function AdminUsers() {
           />
         </div>
 
+        {editingUserId && (
+          <div className="flex gap-3 mt-2">
+            <Button variant="outline" onClick={() => setEditingUserId(null)} className="flex-1">Cancel</Button>
+            <Button className="flex-1" loading={saving} onClick={updateUserCredentials}>Save Changes</Button>
+          </div>
+        )}
+        <>
         <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Invite User">
           <div className="flex flex-col gap-4">
             <div className="grid grid-cols-2 gap-3">
@@ -1658,12 +1782,47 @@ export function AdminUsers() {
             </div>
           </div>
         </Modal>
+
+        <Modal open={passwordModalOpen} onClose={() => setPasswordModalOpen(false)} title="Change Password">
+          <div className="flex flex-col gap-4">
+            <Input
+              type="password"
+              label="New Password"
+              value={passwordForm.newPassword}
+              onChange={event => setPasswordForm({ ...passwordForm, newPassword: event.target.value })}
+              placeholder="Enter new password (8+ characters)"
+              className="w-full"
+            />
+            <div className="flex gap-3 mt-2">
+              <Button variant="outline" onClick={() => setPasswordModalOpen(false)} className="flex-1">Cancel</Button>
+              <Button className="flex-1" loading={saving} onClick={submitPasswordChange}>Change Password</Button>
+            </div>
+          </div>
+        </Modal>
+        <Modal open={passwordModalOpen} onClose={() => setPasswordModalOpen(false)} title="Change Password">
+          <div className="flex flex-col gap-4">
+            <Input
+              type="password"
+              label="New Password"
+              value={passwordForm.newPassword}
+              onChange={event => setPasswordForm({ ...passwordForm, newPassword: event.target.value })}
+              placeholder="Enter new password (8+ characters)"
+              className="w-full"
+            />
+            <div className="flex gap-3 mt-2">
+              <Button variant="outline" onClick={() => setPasswordModalOpen(false)} className="flex-1">Cancel</Button>
+              <Button className="flex-1" loading={saving} onClick={submitPasswordChange}>Change Password</Button>
+            </div>
+          </div>
+        </Modal>
+        );
+        </>
+
       </div>
     </AdminSidebar>
   );
 }
 
-// ─── Settings ─────────────────────────────────────────────────────────────────
 export function AdminSettings() {
   const [tab, setTab] = useState('General');
   const [settings, setSettings] = useState<Record<string, string>>({});

@@ -3,7 +3,7 @@ import { AppProvider } from './context/AppContext';
 import { AuthProvider } from './context/AuthContext';
 import { CatalogProvider } from './context/CatalogContext';
 import { ThemeProvider } from './context/ThemeContext';
-import { RequireAuth, RequirePermission } from './components/ProtectedRoute';
+import { RequireAuth, RequirePermission, RedirectIfAuth } from './components/ProtectedRoute';
 
 // Customer pages
 import HomePage from './pages/customer/HomePage';
@@ -31,6 +31,7 @@ import {
   AdminRecommendations, AdminReports, AdminUsers, AdminSettings, AdminLogin,
   ContactUsReportPage
 } from './pages/admin/AdminPages';
+import AdminOrders from './pages/admin/AdminOrders';
 import AdminActivityLog from './pages/admin/AdminActivityLog';
 
 
@@ -76,7 +77,7 @@ export default function App() {
             <Route path="/cart" element={<RequireAuth><><CartCheckoutPage /><CustomerChatStack /></></RequireAuth>} />
             <Route path="/quiz" element={<RequireAuth><><QuizPage /><CustomerChatStack /></></RequireAuth>} />
             <Route path="/for-you" element={<RequireAuth><><ForYouPage /><CustomerChatStack /></></RequireAuth>} />
-            <Route path="/login" element={<><LoginPage /><CustomerChatStack /></>} />
+            <Route path="/login" element={<RedirectIfAuth><><LoginPage /><CustomerChatStack /></></RedirectIfAuth>} />
             <Route path="/register" element={<><RegisterPage /><CustomerChatStack /></>} />
             <Route path="/forgot-password" element={<><ForgotPasswordPage /><CustomerChatStack /></>} />
 
@@ -93,6 +94,7 @@ export default function App() {
             <Route path="/admin/inventory" element={<RequirePermission module="inventory"><AdminInventory /></RequirePermission>} />
             <Route path="/admin/suppliers" element={<RequirePermission module="suppliers"><AdminSuppliers /></RequirePermission>} />
             <Route path="/admin/purchases" element={<RequirePermission module="purchases"><AdminPurchases /></RequirePermission>} />
+            <Route path="/admin/orders" element={<RequirePermission module="orders"><AdminOrders /></RequirePermission>} />
             <Route path="/admin/customers" element={<RequirePermission module="customers"><AdminCustomers /></RequirePermission>} />
             <Route path="/admin/sales" element={<RequirePermission module="sales"><AdminSales /></RequirePermission>} />
             <Route path="/admin/insights" element={<RequirePermission module="insights"><AdminInsights /></RequirePermission>} />

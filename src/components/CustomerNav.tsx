@@ -103,7 +103,7 @@ export default function CustomerNav() {
               <Link aria-label={`Shopping bag${cartCount > 0 ? `, ${cartCount} items` : ''}`} to="/cart" className="relative flex h-10 w-10 items-center justify-center rounded-full text-[var(--foreground)] transition-colors hover:bg-[var(--secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]">
                 <ShoppingBag size={18} />
                 {cartCount > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-[var(--primary)] text-white text-[10px] font-bold flex items-center justify-center">{cartCount}</span>
+                  <span key={cartCount} className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-[var(--primary)] text-white text-[10px] font-bold flex items-center justify-center animate-fade-in">{cartCount}</span>
                 )}
               </Link>
               <ThemeToggle />

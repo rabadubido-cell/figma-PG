@@ -1,6 +1,6 @@
 
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { X, Heart, ShoppingBag, Star, ChevronLeft, ChevronRight, Truck, Check, ChevronDown } from 'lucide-react';
 import { useCart } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
@@ -39,6 +39,7 @@ export default function ProductModal({ product, onClose }: Props) {
   const { addToCart, wishlist, toggleWishlist } = useCart();
   const { user } = useAuth();
   const { products } = useCatalog();
+  const navigate = useNavigate();
 
   const similar = products.filter(p => p.category === product?.category && p.id !== product?.id).slice(0, 4);
 
@@ -240,7 +241,10 @@ export default function ProductModal({ product, onClose }: Props) {
                   <ShoppingBag size={15} /> Add to Cart
                 </button>
                 <button
-                  onClick={() => addToCart({ id: product.id, name: product.name, brand: product.brand, price: selectedVariant.price, image: product.image, stock: selectedVariant.stock, inStock: canBuy, variantId: selectedVariant.variantId, variantLabel: selectedVariant.label })}
+                  onClick={() => {
+                    addToCart({ id: product.id, name: product.name, brand: product.brand, price: selectedVariant.price, image: product.image, stock: selectedVariant.stock, inStock: canBuy, variantId: selectedVariant.variantId, variantLabel: selectedVariant.label });
+                    navigate('/cart');
+                  }}
                   disabled={!canBuy}
                   className="flex-1 bg-[var(--primary)] text-white font-semibold rounded-[var(--radius)] py-2.5 text-sm hover:bg-[#9E5569] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                 >

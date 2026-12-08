@@ -556,6 +556,48 @@ export async function manageUser(payload: { action: 'invite'; first_name: string
   return data.user;
 }
 
+export async function deleteUser(userId: string) {
+  const { data, error } = await supabase.functions.invoke('manage-user', { body: { action: 'delete', id: userId } });
+  if (error) {
+    const context = 'context' in error ? error.context : undefined;
+    if (context instanceof Response) {
+      const body = await context.clone().json().catch(() => null) as { error?: unknown } | null;
+      if (typeof body?.error === 'string') throw new Error(body.error);
+    }
+    throw new Error(error.message || 'User deletion failed.');
+  }
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+
+export async function changeUserPassword(userId: string, newPassword: string) {
+  const { data, error } = await supabase.functions.invoke('manage-user', { body: { action: 'password', id: userId, new_password: newPassword } });
+  if (error) {
+    const context = 'context' in error ? error.context : undefined;
+    if (context instanceof Response) {
+      const body = await context.clone().json().catch(() => null) as { error?: unknown } | null;
+      if (typeof body?.error === 'string') throw new Error(body.error);
+    }
+    throw new Error(error.message || 'Password change failed.');
+  }
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+
+export async function updateUserCredentials(userId: string, updates: { email?: string; role?: string; account_status?: 'Active' | 'Inactive' }) {
+  const { data, error } = await supabase.functions.invoke('manage-user', { body: { action: 'update', id: userId, ...updates } });
+  if (error) {
+    const context = 'context' in error ? error.context : undefined;
+    if (context instanceof Response) {
+      const body = await context.clone().json().catch(() => null) as { error?: unknown } | null;
+      if (typeof body?.error === 'string') throw new Error(body.error);
+    }
+    throw new Error(error.message || 'User update failed.');
+  }
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+
 export async function fetchCustomerInsights() {
   const [interactionsResult, profilesResult, cartResult, wishlistResult, ordersResult, salesResult] = await Promise.all([
     supabase.from('customer_product_interactions').select('product_id, interaction_type, recommendation_id, products(name, tags, categories(name))'),

@@ -6,6 +6,7 @@ export type AdminModule =
   | 'inventory'
   | 'suppliers'
   | 'purchases'
+  | 'orders'
   | 'customers'
   | 'activity'
   | 'sales'
@@ -29,16 +30,18 @@ const rolePermissions: Record<Exclude<User['role'], 'customer'>, Partial<Record<
   super_admin: {
     dashboard: ['view'], products: ['view', 'create', 'edit', 'delete'], inventory: ['view', 'create', 'edit', 'manage'],
     suppliers: ['view', 'create', 'edit', 'delete'], purchases: ['view', 'create', 'manage', 'delete'],
+    orders: ['view', 'manage'],
     customers: ['view', 'manage'], activity: ['view'], sales: ['view', 'manage'], insights: ['view'], recommendations: ['view'],
     reports: ['view', 'generate', 'export'], support: ['view', 'respond'], users: ['view', 'manage'], settings: ['view'],
   },
   beauty_admin: {
     dashboard: ['view'], products: ['view', 'create', 'edit', 'delete'], inventory: ['view', 'create', 'edit', 'manage'],
     suppliers: ['view', 'create', 'edit', 'delete'], purchases: ['view', 'create', 'manage', 'delete'],
+    orders: ['view', 'manage'],
     customers: ['view', 'manage'], activity: ['view'], sales: ['view', 'manage'], insights: ['view'], recommendations: ['view'],
     reports: ['view', 'generate', 'export'], support: ['view', 'respond'],
   },
-  beauty_staff: { inventory: ['view', 'manage'], activity: ['view'] },
+  beauty_staff: { inventory: ['view', 'manage'], activity: ['view'], orders: ['view', 'manage'] },
 };
 
 export function hasModulePermission(
@@ -47,8 +50,13 @@ export function hasModulePermission(
   action: PermissionAction = 'view',
 ): boolean {
   if (!user || user.role === 'customer') return false;
-  if (user.permissions) return (user.permissions[module] ?? []).includes(action);
-  return rolePermissions[user.role][module]?.includes(action) || false;
+  if (user.permissions) {
+    const modulePerms = user.permissions[module];
+    if (modulePerms !== undefined) return modulePerms.includes(action);
+    // Fall back to static matrix when get_my_permissions() doesn't include the module
+    return rolePermissions[user.role]?.[module]?.includes(action) || false;
+  }
+  return rolePermissions[user.role]?.[module]?.includes(action) || false;
 }
 
 export function getFirstAdminRoute(user: Pick<User, 'role'> | null): string | null {
@@ -58,6 +66,7 @@ export function getFirstAdminRoute(user: Pick<User, 'role'> | null): string | nu
     ['inventory', '/admin/inventory'],
     ['suppliers', '/admin/suppliers'],
     ['purchases', '/admin/purchases'],
+    ['orders', '/admin/orders'],
     ['customers', '/admin/customers'],
     ['sales', '/admin/sales'],
     ['insights', '/admin/insights'],

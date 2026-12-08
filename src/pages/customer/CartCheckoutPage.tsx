@@ -3,11 +3,12 @@ import { Link } from 'react-router-dom';
 import { Trash2, ShoppingBag, Check, CreditCard, MapPin, Package } from 'lucide-react';
 import { useCart } from '../../context/AppContext';
 import { useCatalog } from '../../context/CatalogContext';
-import { Button, Input, Stepper, Breadcrumb } from '../../components/ui';
+import { Button, Input, Select, Stepper, Breadcrumb } from '../../components/ui';
 import CustomerNav from '../../components/CustomerNav';
 import { useAuth } from '../../context/AuthContext';
 import { createOrder, FREE_SHIPPING_THRESHOLD, SHIPPING_FEE, VAT_RATE } from '../../lib/catalog';
 import { safeImage } from '../../lib/image';
+import { isSupabaseConfigured, supabase } from '../../lib/supabase';
 
 const STEPS = ['Shipping', 'Payment', 'Confirmation'];
 
@@ -66,15 +67,206 @@ export default function CartCheckoutPage() {
   const { products, loading: catalogLoading } = useCatalog();
   const { user } = useAuth();
 
-  const [shipping, setShipping] = useState({ name: '', email: '', phone: '', address: '', city: '', zip: '', country: 'Philippines' });
+  const [shipping, setShipping] = useState({ name: '', email: '', phone: '', address: '', region: '', province: '', city: '', barangay: '', zip: '', country: 'Philippines' });
   const [payment, setPayment] = useState({ card: '', expiry: '', cvv: '', name: '' });
   const [paymentMethod, setPaymentMethod] = useState<'card' | 'cash_on_delivery'>('card');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [orderNumber, setOrderNumber] = useState('');
+
+  // Philippine address reference data (loaded from Supabase tables).
+  const [regions, setRegions] = useState<{ region_code: string; name: string }[]>([]);
+  const [provinces, setProvinces] = useState<{ province_code: string; name: string; region_code: string }[]>([]);
+  const [cities, setCities] = useState<{ city_code: string; name: string; zip_code: string }[]>([]);
+  const [barangays, setBarangays] = useState<{ barangay_code: string; name: string; zip_code?: string }[]>([]);
+
+  // Saved addresses from customer profile for checkout selection
+  type SavedAddress = {
+    id: string;
+    label: string;
+    full_name: string;
+    line1: string;
+    region: string;
+    province: string;
+    city: string;
+    barangay: string;
+    zip: string;
+    phone: string;
+    is_default: boolean;
+  };
+  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
+  const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
+
   const shippingFee = cartTotal >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_FEE;
   const tax = cartTotal * VAT_RATE;
   const grandTotal = cartTotal + shippingFee + tax;
+
+  useEffect(() => {
+    let active = true;
+    void supabase
+      .from('philippine_regions')
+      .select('region_code, name')
+      .order('name')
+      .then(({ data, fetchError }) => {
+        if (!active) return;
+        if (fetchError) throw fetchError;
+        setRegions((data || []).map((r: any) => ({ region_code: r.region_code, name: r.name })));
+      })
+      .catch((cause) => {
+        if (active) console.error('Unable to load regions:', cause);
+      });
+    return () => { active = false; };
+  }, []);
+
+  // Load saved addresses from customer profile
+  useEffect(() => {
+    let active = true;
+    if (!user) return;
+    void supabase
+      .from('user_addresses')
+      .select('id:address_id, label, full_name, line1, city, zip, phone, is_default, region, province, barangay')
+      .eq('user_id', user.id)
+      .order('is_default', { ascending: false })
+      .order('created_at', { ascending: false })
+      .then(({ data, fetchError }) => {
+        if (!active) return;
+        if (fetchError) throw fetchError;
+        setSavedAddresses((data || []).map((a: any) => ({
+          id: a.id,
+          label: a.label,
+          full_name: a.full_name,
+          line1: a.line1,
+          city: a.city,
+          zip: a.zip,
+          phone: a.phone || '',
+          region: a.region || '',
+          province: a.province || '',
+          barangay: a.barangay || '',
+          is_default: a.is_default,
+        })));
+      })
+      .catch((cause) => console.error('Unable to load saved addresses:', cause));
+    return () => { active = false; };
+  }, [user?.id]);
+
+  const handleRegionChange = (value: string) => {
+    setShipping((p) => ({ ...p, region: value, province: '', city: '', barangay: '', zip: '' }));
+    setProvinces([]);
+    setCities([]);
+    setBarangays([]);
+    if (!value) return;
+    void supabase
+      .from('philippine_provinces')
+      .select('province_code, name, region_code')
+      .eq('region_code', value)
+      .order('name')
+      .then(({ data, fetchError }) => {
+        if (fetchError) throw fetchError;
+        setProvinces((data || []).map((p: any) => ({ province_code: p.province_code, name: p.name, region_code: p.region_code })));
+      })
+      .catch((cause) => console.error('Unable to load provinces:', cause));
+  };
+
+  const handleProvinceChange = (value: string) => {
+    setShipping((p) => ({ ...p, province: value, city: '', barangay: '', zip: '' }));
+    setCities([]);
+    setBarangays([]);
+    if (!value) return;
+    void supabase
+      .from('philippine_cities_municipalities')
+      .select('city_code, name, zip_code')
+      .eq('province_code', value)
+      .order('name')
+      .then(({ data, fetchError }) => {
+        if (fetchError) throw fetchError;
+        setCities((data || []).map((c: any) => ({ city_code: c.city_code, name: c.name, zip_code: c.zip_code })));
+      })
+      .catch((cause) => console.error('Unable to load cities:', cause));
+  };
+
+  const handleCityChange = (value: string) => {
+    const city = cities.find((c) => c.city_code === value);
+    setShipping((p) => ({ ...p, city: value, barangay: '', zip: city?.zip_code || '' }));
+    setBarangays([]);
+    if (!value) return;
+    void supabase
+      .from('philippine_barangays')
+      .select('barangay_code, name, zip_code')
+      .eq('city_code', value)
+      .order('name')
+      .then(({ data, fetchError }) => {
+        if (fetchError) throw fetchError;
+        setBarangays((data || []).map((b: any) => ({ barangay_code: b.barangay_code, name: b.name, zip_code: b.zip_code })));
+      })
+      .catch((cause) => console.error('Unable to load barangays:', cause));
+  };
+
+  const handleBarangayChange = (value: string) => {
+    const barangay = barangays.find((b) => b.barangay_code === value);
+    setShipping((p) => ({ ...p, barangay: value, zip: barangay?.zip_code || p.zip }));
+  };
+
+  const selectSavedAddress = (address: SavedAddress) => {
+    setSelectedAddressId(address.id);
+    setShipping((prev) => ({
+      ...prev,
+      name: address.full_name,
+      address: address.line1,
+      region: address.region,
+      province: address.province,
+      city: address.city,
+      barangay: address.barangay,
+      zip: address.zip,
+      phone: address.phone,
+    }));
+    // Load provinces for the selected region
+    if (address.region) {
+      void supabase
+        .from('philippine_provinces')
+        .select('province_code, name, region_code')
+        .eq('region_code', address.region)
+        .order('name')
+        .then(({ data, fetchError }) => {
+          if (fetchError) throw fetchError;
+          setProvinces((data || []).map((p: any) => ({ province_code: p.province_code, name: p.name, region_code: p.region_code })));
+        })
+        .catch((cause) => console.error('Unable to load provinces:', cause));
+    }
+    // Load cities for the selected province
+    if (address.province) {
+      void supabase
+        .from('philippine_cities_municipalities')
+        .select('city_code, name, zip_code')
+        .eq('province_code', address.province)
+        .order('name')
+        .then(({ data, fetchError }) => {
+          if (fetchError) throw fetchError;
+          setCities((data || []).map((c: any) => ({ city_code: c.city_code, name: c.name, zip_code: c.zip_code })));
+        })
+        .catch((cause) => console.error('Unable to load cities:', cause));
+    }
+    // Load barangays for the selected city
+    if (address.city) {
+      void supabase
+        .from('philippine_barangays')
+        .select('barangay_code, name, zip_code')
+        .eq('city_code', address.city)
+        .order('name')
+        .then(({ data, fetchError }) => {
+          if (fetchError) throw fetchError;
+          setBarangays((data || []).map((b: any) => ({ barangay_code: b.barangay_code, name: b.name, zip_code: b.zip_code })));
+        })
+        .catch((cause) => console.error('Unable to load barangays:', cause));
+    }
+  };
+
+  const selectNewAddress = () => {
+    setSelectedAddressId(null);
+    setShipping((prev) => ({ ...prev, region: '', province: '', city: '', barangay: '', zip: '' }));
+    setProvinces([]);
+    setCities([]);
+    setBarangays([]);
+  };
 
   // A cart built before a variant expired/was archived still points at the old
   // SKU. Validate every line against the live catalog (which already hides
@@ -129,7 +321,7 @@ export default function CartCheckoutPage() {
       setError('Remove or fix the flagged cart items before placing the order.');
       return;
     }
-    if (!shipping.name || !shipping.email || !shipping.address || !shipping.city || !shipping.zip) {
+    if (!shipping.name || !shipping.email || !shipping.address || !shipping.region || !shipping.province || !shipping.city || !shipping.barangay || !shipping.zip) {
       setError('Complete your shipping information before continuing.');
       return;
     }
@@ -139,10 +331,21 @@ export default function CartCheckoutPage() {
     }
     setSubmitting(true); setError('');
     try {
+      const selectedAddress = savedAddresses.find(a => a.id === selectedAddressId);
       const order = await createOrder({
         customerId: user.id,
         items: cart.map(item => ({ productId: item.id, quantity: item.qty, unitPrice: item.price, variant: item.variantId })),
-        shipping,
+        shipping: {
+          name: selectedAddress?.full_name || shipping.name,
+          email: shipping.email,
+          phone: selectedAddress?.phone || shipping.phone,
+          address: selectedAddress
+            ? `${selectedAddress.line1}, ${selectedAddress.barangay}, ${selectedAddress.city}, ${selectedAddress.province}, ${selectedAddress.region}`
+            : `${shipping.address}, ${shipping.barangay}, ${shipping.city}, ${shipping.province}, ${shipping.region}`,
+          city: selectedAddress?.city || shipping.city,
+          zip: selectedAddress?.zip || shipping.zip,
+          country: shipping.country,
+        },
         paymentMethod,
       });
       // The order went through: empty the cart (place_order also clears the
@@ -244,15 +447,47 @@ export default function CartCheckoutPage() {
             {step === 0 && (
               <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-6">
                 <h2 className="font-semibold mb-4 flex items-center gap-2"><MapPin size={16} className="text-[var(--primary)]" /> Shipping Information</h2>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <Input label="Full Name" placeholder="Maria Santos" value={shipping.name} onChange={e => setShipping(p => ({ ...p, name: e.target.value }))} className="sm:col-span-2" />
-                  <Input label="Email" type="email" placeholder="maria@email.com" value={shipping.email} onChange={e => setShipping(p => ({ ...p, email: e.target.value }))} />
-                  <Input label="Phone" placeholder="+63 912 345 6789" value={shipping.phone} onChange={e => setShipping(p => ({ ...p, phone: e.target.value }))} />
-                  <Input label="Street Address" placeholder="123 Rizal St." value={shipping.address} onChange={e => setShipping(p => ({ ...p, address: e.target.value }))} className="sm:col-span-2" />
-                  <Input label="City" placeholder="Makati City" value={shipping.city} onChange={e => setShipping(p => ({ ...p, city: e.target.value }))} />
-                  <Input label="ZIP Code" placeholder="1220" value={shipping.zip} onChange={e => setShipping(p => ({ ...p, zip: e.target.value }))} />
-                </div>
-                <Button className="mt-6 w-full" onClick={() => setStep(1)}>Continue to Payment</Button>
+                {savedAddresses.length > 0 ? (
+                  <div className="mb-4 p-4 bg-[var(--secondary)] rounded-[var(--radius-lg)] border border-[var(--border)]">
+                    <h3 className="font-semibold mb-3">Select a saved address</h3>
+                    <div className="flex flex-col gap-2">
+                      {savedAddresses.map(addr => (
+                        <button
+                          key={addr.id}
+                          onClick={() => selectSavedAddress(addr)}
+                          className={`flex items-center gap-3 px-4 py-3 rounded-[var(--radius)] border transition-colors ${
+                            selectedAddressId === addr.id
+                              ? 'bg-[var(--primary)]/10 border-[var(--primary)]'
+                              : 'border-[var(--border)] hover:bg-[var(--secondary)]'
+                          }`}
+                        >
+                          <div className="flex-1">
+                            <div className="font-medium text-[var(--foreground)]">{addr.label}</div>
+                            <div className="text-sm text-[var(--muted-foreground)]">
+                              {addr.full_name} · {addr.line1}, {addr.barangay}, {addr.city}, {addr.province}, {addr.region}
+                            </div>
+                            <div className="text-xs text-[var(--muted-foreground)] mt-1">{addr.zip} · {addr.phone}</div>
+                          </div>
+                          <div className="w-5 h-5 rounded-full border-2 flex-shrink-0 ${
+                            selectedAddressId === addr.id
+                              ? 'border-[var(--primary)] bg-[var(--primary)]'
+                              : 'border-[var(--border)] bg-[var(--card)]'
+                          }" />
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-xs text-[var(--muted-foreground)] mt-2">
+                      The selected address will be used for this order.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="mb-4 p-4 bg-[var(--secondary)] rounded-[var(--radius-lg)] border border-[var(--border)]">
+                    <p className="text-sm text-[var(--muted-foreground)]">
+                      No saved addresses found. Please add one in your account first, then return to checkout.
+                    </p>
+                  </div>
+                )}
+                <Button className="mt-6 w-full" onClick={() => setStep(1)} disabled={!selectedAddressId}>Continue to Payment</Button>
               </div>
             )}
 

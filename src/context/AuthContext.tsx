@@ -191,35 +191,57 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const unavailable = () => ({ ok: false, error: 'Supabase is not configured. Add the VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY environment variables.' });
 
+  // Login request timeout so the Sign In button can never spin indefinitely.
+  const LOGIN_TIMEOUT_MS = 15_000;
+
+  function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Login timed out. Please try again.')), ms);
+    });
+    return Promise.race([promise, promise.then((value) => { if (timer) clearTimeout(timer); return value; })]).finally(() => {
+      if (timer) clearTimeout(timer);
+    }) as Promise<T>;
+  }
+
   const login = async (email: string, password: string, role?: string) => {
     if (!isSupabaseConfigured) return unavailable();
     const normalizedEmail = email.trim().toLowerCase();
-    const { data, error } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password });
-    if (error || !data.user) return { ok: false, error: error?.message || 'Login failed.' };
+
+    // Sign in with a hard timeout so a hung network request never spins forever.
     let signedInUser: User | null;
     try {
-      signedInUser = await loadProfile(data.user);
+      signedInUser = await withTimeout(
+        (async () => {
+          const { data, error } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password });
+          if (error || !data.user) throw new Error(error?.message || 'Login failed.');
+          return await loadProfile(data.user);
+        })(),
+        LOGIN_TIMEOUT_MS
+      );
     } catch (cause) {
-      await supabase.auth.signOut();
-      return { ok: false, error: cause instanceof Error ? cause.message : 'Unable to load your account.' };
+      try { await supabase.auth.signOut(); } catch {}
+      setUser(null);
+      persistUser(null);
+      return { ok: false, error: cause instanceof Error ? cause.message : 'Unable to log in.' };
     }
+
     if (!signedInUser || signedInUser.accountStatus !== 'Active') {
-      await supabase.auth.signOut();
+      try { await supabase.auth.signOut(); } catch {}
       setUser(null);
       persistUser(null);
       return { ok: false, error: 'This account is inactive. Contact an administrator for assistance.' };
     }
 
-    if (role && role !== 'customer') {
-      if (signedInUser.role === 'customer') {
-        await supabase.auth.signOut();
-        return { ok: false, error: 'This account does not have admin access.' };
-      }
-    } else if (signedInUser.role !== 'customer') {
-      await supabase.auth.signOut();
+    // Unified RBAC: any role signs in through /login. A role hint is only a
+    // guardrail — the database role from profiles is the source of truth.
+    if (role && role !== 'customer' && signedInUser.role === 'customer') {
+      try { await supabase.auth.signOut(); } catch {}
       setUser(null);
-      return { ok: false, error: 'Use the admin portal to sign in with this account.' };
+      persistUser(null);
+      return { ok: false, error: 'This account does not have admin access.' };
     }
+
     return { ok: true, user: signedInUser };
   };
 

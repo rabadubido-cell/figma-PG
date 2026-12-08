@@ -4,7 +4,7 @@ import {
   Package, Heart, Settings, LogOut, ChevronRight, MapPin, CreditCard, MessageSquare,
   Eye, EyeOff, Sparkles, Plus, Trash2, Edit2, Check, X, Smartphone, ArrowLeft, Mail
 } from 'lucide-react';
-import { Button, Input, Badge, Modal, LoadingState } from '../../components/ui';
+import { Button, Input, Select, Badge, Modal, LoadingState } from '../../components/ui';
 import { useCart } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
 import { useCatalog } from '../../context/CatalogContext';
@@ -34,8 +34,12 @@ export function LoginPage() {
     setLoading(true); setError('');
     const result = await login(email, password);
     setLoading(false);
-    if (result.ok) navigate(destination, { replace: true });
-    else setError(result.error || 'Login failed.');
+    if (result.ok && result.user) {
+      if (result.user.role === 'customer') navigate(destination, { replace: true });
+      else navigate('/admin/dashboard', { replace: true });
+    } else {
+      setError(result.error || 'Incorrect email or password.');
+    }
   };
 
   const handleSocialLogin = async (provider: 'Google' | 'Facebook') => {
@@ -555,7 +559,7 @@ function WishlistSection() {
         {wishedProducts.map(p => (
           <div key={p.id} className="group border border-[var(--border)] rounded-[var(--radius-lg)] overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-md">
             <div className="relative aspect-square bg-[var(--secondary)] overflow-hidden">
-              <img src={safeImage(p.image, p.name)} alt={p.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+              <img src={safeImage(p.images?.[0] ?? p.image, p.name)} alt={p.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
               <button onClick={() => toggleWishlist(p.id)} className="absolute top-2 right-2 w-7 h-7 rounded-full bg-[var(--card)]/90 flex items-center justify-center shadow-sm">
                 <Heart size={14} fill="currentColor" className="text-[var(--primary)]" />
               </button>
@@ -576,7 +580,7 @@ function WishlistSection() {
 }
 
 // ─── Addresses Section ────────────────────────────────────────────────────────
-interface Address { id: string; label: string; name: string; line1: string; city: string; zip: string; phone: string; isDefault: boolean; }
+interface Address { id: string; label: string; name: string; line1: string; city: string; zip: string; phone: string; isDefault: boolean; region: string; province: string; barangay: string; }
 
 function readStoredAddresses(): Address[] {
   try {
@@ -600,11 +604,17 @@ function AddressesSection({ addToast }: any) {
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [editAddr, setEditAddr] = useState<Address | null>(null);
-  const [form, setForm] = useState({ label: 'Home', name: '', line1: '', city: '', zip: '', phone: '' });
+  const [form, setForm] = useState({ label: 'Home', name: '', line1: '', region: '', province: '', city: '', barangay: '', zip: '', phone: '' });
+
+  // Philippine address reference data for cascading dropdowns
+  const [regions, setRegions] = useState<{ region_code: string; name: string }[]>([]);
+  const [provinces, setProvinces] = useState<{ province_code: string; name: string; region_code: string }[]>([]);
+  const [cities, setCities] = useState<{ city_code: string; name: string; zip_code: string }[]>([]);
+  const [barangays, setBarangays] = useState<{ barangay_code: string; name: string; zip_code?: string }[]>([]);
 
   useEffect(() => {
     if (!user) return;
-    void supabase.from('user_addresses').select('id:address_id, label, full_name, line1, city, zip, phone, is_default').eq('user_id', user.id).order('created_at').then(({ data, error }) => {
+    void supabase.from('user_addresses').select('id:address_id, label, full_name, line1, city, zip, phone, is_default, region, province, barangay').eq('user_id', user.id).order('created_at').then(({ data, error }) => {
       if (error) { addToast('error', error.message); return; }
       setAddresses((data || []).map((address: any) => ({
         id: address.id,
@@ -614,27 +624,160 @@ function AddressesSection({ addToast }: any) {
         city: address.city,
         zip: address.zip,
         phone: address.phone || '',
+        region: address.region || '',
+        province: address.province || '',
+        barangay: address.barangay || '',
         isDefault: address.is_default,
       })));
     });
   }, [user?.id]);
 
-  const openAdd = () => { setEditAddr(null); setForm({ label: 'Home', name: '', line1: '', city: '', zip: '', phone: '' }); setModalOpen(true); };
-  const openEdit = (a: Address) => { setEditAddr(a); setForm({ label: a.label, name: a.name, line1: a.line1, city: a.city, zip: a.zip, phone: a.phone }); setModalOpen(true); };
+  // Load regions for cascading address dropdowns
+  useEffect(() => {
+    let active = true;
+    void supabase
+      .from('philippine_regions')
+      .select('region_code, name')
+      .order('name')
+      .then(({ data, fetchError }) => {
+        if (!active) return;
+        if (fetchError) throw fetchError;
+        setRegions((data || []).map((r: any) => ({ region_code: r.region_code, name: r.name })));
+      })
+      .catch((cause) => console.error('Unable to load regions:', cause));
+    return () => { active = false; };
+  }, []);
+
+  const openAdd = () => { setEditAddr(null); setForm({ label: 'Home', name: '', line1: '', region: '', province: '', city: '', barangay: '', zip: '', phone: '' }); setProvinces([]); setCities([]); setBarangays([]); setModalOpen(true); };
+  const openEdit = (a: Address) => {
+    setEditAddr(a);
+    setForm({
+      label: a.label,
+      name: a.name,
+      line1: a.line1,
+      region: a.region || '',
+      province: a.province || '',
+      city: a.city,
+      barangay: a.barangay || '',
+      zip: a.zip,
+      phone: a.phone,
+    });
+    // Load cascading dropdown data for the saved location
+    if (a.region) {
+      void supabase
+        .from('philippine_provinces')
+        .select('province_code, name, region_code')
+        .eq('region_code', a.region)
+        .order('name')
+        .then(({ data, fetchError }) => {
+          if (fetchError) throw fetchError;
+          setProvinces((data || []).map((p: any) => ({ province_code: p.province_code, name: p.name, region_code: p.region_code })));
+        })
+        .catch((cause) => console.error('Unable to load provinces:', cause));
+    }
+    if (a.province) {
+      void supabase
+        .from('philippine_cities_municipalities')
+        .select('city_code, name, zip_code')
+        .eq('province_code', a.province)
+        .order('name')
+        .then(({ data, fetchError }) => {
+          if (fetchError) throw fetchError;
+          setCities((data || []).map((c: any) => ({ city_code: c.city_code, name: c.name, zip_code: c.zip_code })));
+        })
+        .catch((cause) => console.error('Unable to load cities:', cause));
+    }
+    if (a.city) {
+      void supabase
+        .from('philippine_barangays')
+        .select('barangay_code, name, zip_code')
+        .eq('city_code', a.city)
+        .order('name')
+        .then(({ data, fetchError }) => {
+          if (fetchError) throw fetchError;
+          setBarangays((data || []).map((b: any) => ({ barangay_code: b.barangay_code, name: b.name, zip_code: b.zip_code })));
+        })
+        .catch((cause) => console.error('Unable to load barangays:', cause));
+    }
+    setModalOpen(true);
+  };
 
   const save = async () => {
     if (!user) return;
     const isDefault = editAddr ? editAddr.isDefault : addresses.length === 0;
-    const payload = { user_id: user.id, label: form.label, full_name: form.name, line1: form.line1, city: form.city, zip: form.zip, phone: form.phone, is_default: isDefault };
+    // Resolve names from loaded arrays so names (not codes) are stored
+    const regionName = regions.find(r => r.region_code === form.region)?.name || form.region;
+    const provinceName = provinces.find(p => p.province_code === form.province)?.name || form.province;
+    const cityName = cities.find(c => c.city_code === form.city)?.name || form.city;
+    const barangayName = barangays.find(b => b.barangay_code === form.barangay)?.name || form.barangay;
+    const payload = { user_id: user.id, label: form.label, full_name: form.name, line1: form.line1, city: cityName, zip: form.zip, phone: form.phone, is_default: isDefault, region: regionName, province: provinceName, barangay: barangayName };
     const { data, error } = editAddr
       ? await supabase.from('user_addresses').update(payload).eq('address_id', editAddr.id).eq('user_id', user.id).select().single()
       : await supabase.from('user_addresses').insert(payload).select().single();
     if (error) { addToast('error', error.message); return; }
     if (isDefault) await supabase.from('user_addresses').update({ is_default: false }).eq('user_id', user.id).neq('address_id', data.id);
-    const nextAddress = { id: data.id, label: data.label, name: data.full_name, line1: data.line1, city: data.city, zip: data.zip, phone: data.phone || '', isDefault: data.is_default };
+    const nextAddress = { id: data.id, label: data.label, name: data.full_name, line1: data.line1, city: data.city, zip: data.zip, phone: data.phone || '', region: data.region, province: data.province, barangay: data.barangay, isDefault: data.is_default };
     setAddresses(prev => editAddr ? prev.map(address => address.id === editAddr.id ? nextAddress : (isDefault ? { ...address, isDefault: false } : address)) : [...prev.map(address => isDefault ? { ...address, isDefault: false } : address), nextAddress]);
     addToast('success', editAddr ? 'Address updated!' : 'Address added!');
     setModalOpen(false);
+  };
+
+  // Cascading Philippine address handlers
+  const handleRegionChange = (value: string) => {
+    setForm((p) => ({ ...p, region: value, province: '', city: '', barangay: '', zip: '' }));
+    setProvinces([]);
+    setCities([]);
+    setBarangays([]);
+    if (!value) return;
+    void supabase
+      .from('philippine_provinces')
+      .select('province_code, name, region_code')
+      .eq('region_code', value)
+      .order('name')
+      .then(({ data, fetchError }) => {
+        if (fetchError) throw fetchError;
+        setProvinces((data || []).map((p: any) => ({ province_code: p.province_code, name: p.name, region_code: p.region_code })));
+      })
+      .catch((cause) => console.error('Unable to load provinces:', cause));
+  };
+
+  const handleProvinceChange = (value: string) => {
+    setForm((p) => ({ ...p, province: value, city: '', barangay: '', zip: '' }));
+    setCities([]);
+    setBarangays([]);
+    if (!value) return;
+    void supabase
+      .from('philippine_cities_municipalities')
+      .select('city_code, name, zip_code')
+      .eq('province_code', value)
+      .order('name')
+      .then(({ data, fetchError }) => {
+        if (fetchError) throw fetchError;
+        setCities((data || []).map((c: any) => ({ city_code: c.city_code, name: c.name, zip_code: c.zip_code })));
+      })
+      .catch((cause) => console.error('Unable to load cities:', cause));
+  };
+
+  const handleCityChange = (value: string) => {
+    const city = cities.find((c) => c.city_code === value);
+    setForm((p) => ({ ...p, city: value, barangay: '', zip: city?.zip_code || '' }));
+    setBarangays([]);
+    if (!value) return;
+    void supabase
+      .from('philippine_barangays')
+      .select('barangay_code, name, zip_code')
+      .eq('city_code', value)
+      .order('name')
+      .then(({ data, fetchError }) => {
+        if (fetchError) throw fetchError;
+        setBarangays((data || []).map((b: any) => ({ barangay_code: b.barangay_code, name: b.name, zip_code: b.zip_code })));
+      })
+      .catch((cause) => console.error('Unable to load barangays:', cause));
+  };
+
+  const handleBarangayChange = (value: string) => {
+    const barangay = barangays.find((b) => b.barangay_code === value);
+    setForm((p) => ({ ...p, barangay: value, zip: barangay?.zip_code || p.zip }));
   };
 
   const remove = async (id: string) => {
@@ -667,7 +810,7 @@ function AddressesSection({ addToast }: any) {
             </div>
             <div className="text-sm font-semibold">{addr.name}</div>
             <div className="text-sm text-[var(--muted-foreground)] mt-0.5">{addr.line1}</div>
-            <div className="text-sm text-[var(--muted-foreground)]">{addr.city} {addr.zip}</div>
+            <div className="text-sm text-[var(--muted-foreground)]">{addr.barangay}, {addr.city}, {addr.province}, {addr.region} {addr.zip}</div>
             <div className="text-sm text-[var(--muted-foreground)]">{addr.phone}</div>
             <div className="flex gap-2 mt-3">
               <Button size="sm" variant="ghost" onClick={() => openEdit(addr)} className="text-xs"><Edit2 size={12} /> Edit</Button>
@@ -697,11 +840,45 @@ function AddressesSection({ addToast }: any) {
           </div>
           <Input label="Full Name" value={form.name} onChange={set('name')} placeholder="Maria Santos" />
           <Input label="Street Address" value={form.line1} onChange={set('line1')} placeholder="123 Rizal St., Barangay San Antonio" />
-          <Input label="City & Province" value={form.city} onChange={set('city')} placeholder="Makati City, Metro Manila" />
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Input label="ZIP Code" value={form.zip} onChange={set('zip')} placeholder="1220" />
-            <Input label="Phone" value={form.phone} onChange={set('phone')} placeholder="+63 912 345 6789" />
-          </div>
+          <Select
+            label="Region *"
+            value={form.region}
+            onChange={(e) => handleRegionChange(e.target.value)}
+            options={[{ value: '', label: 'Select region…' }, ...regions.map((r) => ({ value: r.region_code, label: r.name }))]}
+            className="sm:col-span-2"
+          />
+          <Select
+            label="Province *"
+            value={form.province}
+            onChange={(e) => handleProvinceChange(e.target.value)}
+            options={[{ value: '', label: 'Select province…' }, ...provinces.filter(p => p.region_code === form.region).map((p) => ({ value: p.province_code, label: p.name }))]}
+            disabled={!form.region}
+            className="sm:col-span-2"
+          />
+          <Select
+            label="City / Municipality *"
+            value={form.city}
+            onChange={(e) => handleCityChange(e.target.value)}
+            options={[{ value: '', label: 'Select city…' }, ...cities.map((c) => ({ value: c.city_code, label: c.name }))]}
+            disabled={!form.province}
+            className="sm:col-span-2"
+          />
+          <Select
+            label="Barangay *"
+            value={form.barangay}
+            onChange={(e) => handleBarangayChange(e.target.value)}
+            options={[{ value: '', label: 'Select barangay…' }, ...barangays.map((b) => ({ value: b.barangay_code, label: b.name }))]}
+            disabled={!form.city}
+            className="sm:col-span-2"
+          />
+          <Input
+            label="ZIP Code *"
+            type="text"
+            value={form.zip}
+            onChange={(e) => setForm((p) => ({ ...p, zip: e.target.value }))}
+            className="sm:col-span-2"
+          />
+          <Input label="Phone" value={form.phone} onChange={set('phone')} placeholder="+63 912 345 6789" />
           <div className="flex gap-3 mt-2">
             <Button variant="outline" onClick={() => setModalOpen(false)} className="flex-1">Cancel</Button>
             <Button onClick={save} className="flex-1">{editAddr ? 'Save Changes' : 'Add Address'}</Button>

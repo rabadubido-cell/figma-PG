@@ -321,7 +321,7 @@ export default function ProductDetailPage() {
               {relatedProducts.map(p => (
                 <Link key={p.id} to={`/product/${p.id}`} className="group bg-[var(--card)] rounded-[var(--radius-xl)] border border-[var(--border)] overflow-hidden hover:shadow-md transition-all">
                   <div className="aspect-square bg-[var(--secondary)] overflow-hidden">
-                    <img src={safeImage(p.image, p.name)} alt={p.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                    <img src={safeImage(p.images?.[0] ?? p.image, p.name)} alt={p.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                   </div>
                   <div className="p-3">
                     <div className="text-[10px] text-[var(--muted-foreground)] mb-0.5">{p.brand}</div>

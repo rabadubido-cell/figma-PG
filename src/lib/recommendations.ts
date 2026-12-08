@@ -106,6 +106,17 @@ export async function recommendProducts(customerId: string | null, products: Pro
     const preferredCategories = profileStrings((profile as any).preferredCategories || (profile as any).preferred_categories || (profile as any).preferredProductCategories);
     const profileTerms = profileStrings(profile).filter(term => term.length > 2);
 
+    // The quiz's primary focus (e.g. 'Hair', 'Skin', 'Body').
+    const primaryConcern = normalized((profile as any).concern || (profile as any).primary_focus || (profile as any).primaryConcern);
+    const isHairFocus = primaryConcern === 'hair';
+
+    // Hair-specific concerns and type from the quiz, used to weight hair products precisely.
+    const hairConcernRaw = (profile as any).hairConcern || (profile as any).hair_concerns || [];
+    const hairConcerns: string[] = Array.isArray(hairConcernRaw) ? hairConcernRaw : [hairConcernRaw].filter(Boolean);
+    const hairConcernTerms = hairConcerns.map(hc => normalized(hc)).filter(Boolean);
+    const hairTypeRaw = (profile as any).hairType || (profile as any).hair_type || (profile as any).hairtype;
+    const hairTypeTerms = hairTypeRaw ? [normalized(hairTypeRaw)].filter(Boolean) : [];
+
     const scored = products.map(product => {
       const productText = normalized(`${product.name} ${product.description} ${product.category} ${product.brand} ${(product.tags || []).join(' ')}`);
       const reasons = [...(reasonsByProduct.get(product.id) || [])];
@@ -115,15 +126,50 @@ export async function recommendProducts(customerId: string | null, products: Pro
         score += affinity;
         reasons.push('Related to your cart, wishlist, purchases, or product activity');
       }
-      const categoryMatch = preferredCategories.some(category => productText.includes(category));
-      if (categoryMatch) {
-        score += 12;
-        reasons.push('Matches a preferred product category');
+
+      // Strongly weight Hair Care products when the user's primary focus is Hair.
+      // Hair products dominate the top; other categories still appear but lower.
+      if (isHairFocus) {
+        const isHairProduct =
+          product.category === 'Hair Care' ||
+          productText.includes('hair') ||
+          productText.includes('shampoo') ||
+          productText.includes('conditioner') ||
+          productText.includes('scalp');
+        if (isHairProduct) {
+          score += 30;
+          const hairReasonParts: string[] = [];
+          const matchedHairConcerns = hairConcernTerms.filter(term => productText.includes(term));
+          if (matchedHairConcerns.length) {
+            score += matchedHairConcerns.length * 8;
+            hairReasonParts.push(matchedHairConcerns.join(' & '));
+          }
+          if (hairTypeTerms.length && hairTypeTerms.some(term => productText.includes(term))) {
+            score += 5;
+            hairReasonParts.push(hairTypeTerms.join(' & '));
+          }
+          const concernLabel = hairReasonParts.length
+            ? ` — ${hairReasonParts.join(' & ')}`
+            : '';
+          reasons.push(`Matched your Hair Care routine${concernLabel}`);
+        } else {
+          // Non-hair products get a strong penalty so they sink below hair products.
+          score -= 40;
+        }
+      } else {
+        const categoryMatch = preferredCategories.some(category => productText.includes(category));
+        if (categoryMatch) {
+          score += 12;
+          reasons.push('Matches a preferred product category');
+        }
       }
+
       const matchedTerms = [...new Set(profileTerms.filter(term => productText.includes(term)))];
       if (matchedTerms.length) {
         score += Math.min(20, matchedTerms.length * 5);
-        reasons.push('Matches your saved beauty preferences');
+        if (!isHairFocus || reasons.length === 0) {
+          reasons.push('Matches your saved beauty preferences');
+        }
       }
 
       for (const rule of rules) {

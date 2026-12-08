@@ -166,7 +166,7 @@ export default function AdminActivityLog() {
           />
         </section>
 
-        <section className="bg-white border border-[var(--border)] rounded-[var(--radius-xl)] p-5">
+        <section className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-5">
           <div className="mb-4">
             <h2 className="font-semibold text-sm">Customer Activity</h2>
             <p className="text-xs text-[var(--muted-foreground)] mt-1">Orders placed, cancelled, delivered, and support tickets submitted.</p>

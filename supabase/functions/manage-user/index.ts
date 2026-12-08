@@ -184,5 +184,100 @@ Deno.serve(async request => {
     return response(200, { user: updated });
   }
 
+  if (input.action === 'delete') {
+    if (actor?.role !== 'super_admin') return response(403, { error: 'P&G Super Administrator access is required to delete accounts.' });
+    const id = typeof input.id === 'string' ? input.id : '';
+    if (!id || id === actorId) return response(400, { error: 'A different user ID is required.' });
+
+    const { data: target, error: targetError } = await adminClient
+      .from('profiles')
+      .select('id:user_id, role, first_name, last_name, email, account_status')
+      .eq('user_id', id)
+      .maybeSingle();
+    if (targetError) return response(500, { error: `Unable to load the target user (${targetError.message}).` });
+    if (!target) return response(404, { error: 'User not found.' });
+
+    if (target.role === 'super_admin') {
+      const { count, error: countError } = await adminClient.from('profiles')
+        .select('user_id', { count: 'exact', head: true })
+        .eq('role', 'super_admin');
+      if (countError) return response(500, { error: 'Unable to verify Super Administrator accounts.' });
+      if ((count || 0) <= 1) return response(400, { error: 'The last Super Administrator cannot be deleted.' });
+    }
+
+    const { error: deleteError } = await adminClient.auth.admin.deleteUser(id);
+    if (deleteError) return response(400, { error: deleteError.message || 'Unable to delete the user account.' });
+
+    const { error: profileDeleteError } = await adminClient.from('profiles').delete().eq('user_id', id);
+    if (profileDeleteError) return response(400, { error: `Account deleted from Auth but profile cleanup failed: ${profileDeleteError.message}.` });
+
+    const { error: auditError } = await adminClient.from('user_activity_log').insert({
+      actor_id: actorId,
+      action: 'user.deleted',
+      details: { user_id: id, role: target.role, first_name: target.first_name, last_name: target.last_name },
+    });
+    if (auditError) {
+      return response(500, { error: `User account deleted but audit logging failed: ${auditError.message}.` });
+    }
+
+    return response(200, { user: { id, role: target.role, first_name: target.first_name, last_name: target.last_name } });
+  }
+
+  if (input.action === 'password') {
+    if (actor?.role !== 'super_admin' && actor?.role !== 'beauty_admin') {
+      return response(403, { error: 'P&G Administrator access is required to change passwords.' });
+    }
+    const id = typeof input.id === 'string' ? input.id : '';
+    const newPassword = typeof input.new_password === 'string' ? input.new_password.trim() : '';
+    if (!id || id === actorId) return response(400, { error: 'A different user ID is required.' });
+    if (!newPassword || newPassword.length < 8) return response(400, { error: 'A password of at least 8 characters is required.' });
+
+    const { error: updateError } = await adminClient.auth.admin.updateUserById(id, { password: newPassword });
+    if (updateError) return response(400, { error: updateError.message || 'Unable to change the password.' });
+
+    const { error: auditError } = await adminClient.from('user_activity_log').insert({
+      actor_id: actorId,
+      action: 'user.password_changed',
+      details: { user_id: id },
+    });
+    if (auditError) {
+      return response(500, { error: `Password changed but audit logging failed: ${auditError.message}.` });
+    }
+
+    return response(200, { user: { id } });
+  }
+
+  if (input.action === 'update') {
+    if (actor?.role !== 'super_admin') return response(403, { error: 'P&G Super Administrator access is required to edit credentials.' });
+    const id = typeof input.id === 'string' ? input.id : '';
+    if (!id || id === actorId) return response(400, { error: 'A different user ID is required.' });
+
+    const updates: Record<string, unknown> = {};
+    if (typeof input.email === 'string') updates.email = input.email.trim();
+    if (typeof input.first_name === 'string') updates.first_name = input.first_name.trim();
+    if (typeof input.last_name === 'string') updates.last_name = input.last_name.trim();
+    if (typeof input.role === 'string') updates.role = input.role;
+    if (typeof input.account_status === 'string') updates.account_status = input.account_status;
+
+    if (Object.keys(updates).length === 0) return response(400, { error: 'At least one field is required to update.' });
+
+    const { error: updateError } = await adminClient.auth.admin.updateUserById(id, updates);
+    if (updateError) return response(400, { error: updateError.message || 'Unable to update user credentials.' });
+
+    const { error: profileError } = await adminClient.from('profiles').update(updates).eq('user_id', id);
+    if (profileError) return response(400, { error: `Auth updated but profile update failed: ${profileError.message}.` });
+
+    const { error: auditError } = await adminClient.from('user_activity_log').insert({
+      actor_id: actorId,
+      action: 'user.updated',
+      details: { user_id: id, updates: Object.keys(updates) },
+    });
+    if (auditError) {
+      return response(500, { error: `User updated but audit logging failed: ${auditError.message}.` });
+    }
+
+    return response(200, { user: { id, ...updates } });
+  }
+
   return response(400, { error: 'Unknown user-management action.' });
 });

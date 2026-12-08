@@ -431,7 +431,7 @@ export default function AdminInventory() {
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) => setForm(p => ({ ...p, [k]: e.target.value }));
   const setEdit = (k: 'stock' | 'reorderLevel') => (e: React.ChangeEvent<HTMLInputElement>) => setEditForm(p => ({ ...p, [k]: e.target.value }));
 
-  const categories = ['All', ...Array.from(new Set(inventory.map(item => item.category).filter(Boolean))).sort((a, b) => a.localeCompare(b))];
+  const categories = ['All', ...Array.from(new Set(inventory.map(item => item.category).filter(Boolean).map(c => c === 'Body Care' ? 'Personal & body Care' : c))).sort((a, b) => a.localeCompare(b))];
 
   const submit = async () => {
     if (!stockTarget) return;

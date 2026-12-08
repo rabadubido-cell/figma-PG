@@ -18,7 +18,7 @@ export function RequireAdmin({ children }: { children: React.ReactNode }) {
   const location = useLocation();
 
   if (loading) return <LoadingState fullScreen message="Hang tight, checking administrator access…" />;
-  if (!user) return <Navigate to="/admin/login" state={{ from: `${location.pathname}${location.search}` }} replace />;
+  if (!user) return <Navigate to="/login" state={{ from: `${location.pathname}${location.search}` }} replace />;
   if (!isAdmin) return <Navigate to="/" replace />;
   return <>{children}</>;
 }
@@ -36,7 +36,7 @@ export function RequirePermission({
   const location = useLocation();
 
   if (loading) return <LoadingState fullScreen message="Hang tight, checking your permissions…" />;
-  if (!user) return <Navigate to="/admin/login" state={{ from: `${location.pathname}${location.search}` }} replace />;
+  if (!user) return <Navigate to="/login" state={{ from: `${location.pathname}${location.search}` }} replace />;
   if (user.role === 'customer') return <Navigate to="/" replace />;
   if (hasModulePermission(user, module, action)) return <>{children}</>;
 

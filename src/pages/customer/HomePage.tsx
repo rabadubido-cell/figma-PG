@@ -10,8 +10,11 @@ import { Badge, Button, StarRating, LoadingState } from '../../components/ui';
 import CustomerNav from '../../components/CustomerNav';
 import CustomerFooter from '../../components/CustomerFooter';
 import ProductModal from '../../components/ProductModal';
-import { safeImage } from '../../lib/image';
+import { safeImage, placeholderImage } from '../../lib/image';
 import { resolveVariant } from '../../lib/variant';
+import skinCareImg from '../../categoryImages/SkinCare.png';
+import hairCareImg from '../../categoryImages/HairCare.png';
+import personalBodyCareImg from '../../categoryImages/PersonalAndBodyCare.png';
 
 function ProductCard({ product, onExpand }: { product: Product; onExpand: (p: Product) => void }) {
   const { addToCart, toggleWishlist, wishlist } = useCart();
@@ -31,7 +34,7 @@ function ProductCard({ product, onExpand }: { product: Product; onExpand: (p: Pr
         onClick={() => onExpand(product)}
         onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onExpand(product); } }}
       >
-        <img src={safeImage(product.image, product.name)} alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+        <img src={safeImage(product.images?.[0] ?? product.image, product.name)} alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
         {product.badge && (
           <div className="absolute top-3 left-3">
             <Badge variant={product.badge === 'Almost Sold Out' ? 'warning' : product.badge === 'Sale' ? 'danger' : 'rose'}>{product.badge}</Badge>
@@ -151,7 +154,7 @@ export default function HomePage() {
           <div className="relative min-w-0 overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--card)]">
             <div className="relative w-full">
               <img
-                src="https://images.unsplash.com/photo-1596462502278-27bfdc403348?w=900&h=700&fit=crop&auto=format"
+                src="src\categoryImages\HomepageNewHeroImage.png"
                 alt="Beauty products"
                 className="aspect-[4/3] w-full object-cover"
               />
@@ -199,17 +202,41 @@ export default function HomePage() {
             All Products <ArrowRight size={14} className="transition-transform group-hover:translate-x-1" />
           </Link>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {categories.map(cat => (
-            <Link key={cat.id} to="/category/all" className="group relative block h-44 overflow-hidden rounded-[var(--radius-xl)] bg-secondary transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] sm:h-52 md:h-56">
-              <img src={safeImage(cat.image, cat.name)} alt={cat.name} className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-              <div className="absolute inset-0 bg-linear-to-t from-black/85 via-black/35 to-transparent" />
-              <div className="absolute bottom-0 left-0 right-0 p-4">
-                <h3 className="text-white font-semibold text-sm">{cat.name}</h3>
-                <p className="text-white/90 text-xs">View all products</p>
-              </div>
-            </Link>
-          ))}
+           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {(() => {
+            const imageMap: Record<string, string> = {
+              'Skin Care': skinCareImg,
+              'Hair Care': hairCareImg,
+              'Personal & body Care': personalBodyCareImg,
+            };
+            const routeMap: Record<string, string> = {
+              'Skin Care': '/category/skin-care',
+              'Hair Care': '/category/hair-care',
+              'Personal & body Care': '/category/personal-body-care',
+            };
+            // Merge Personal Care and Body Care into one category card
+            const merged = new Map<string, any>();
+            (categories || []).forEach((cat: any) => {
+              const key = cat.name === 'Body Care' ? 'Personal & body Care' : cat.name;
+              if (!merged.has(key)) {
+                merged.set(key, cat);
+              }
+            });
+            return Array.from(merged.values()).map((cat: any) => {
+              const entry = imageMap[cat.name] ?? imageMap['Personal & body Care'];
+              const route = routeMap[cat.name] || routeMap['Personal & body Care'];
+              return (
+                <Link key={cat.id} to={route} className="group relative block h-44 overflow-hidden rounded-[var(--radius-xl)] bg-secondary transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] sm:h-52 md:h-56">
+                  <img src={entry} alt={cat.name} className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" onError={(e) => { (e.target as HTMLImageElement).src = placeholderImage(cat.name); }} />
+                  <div className="absolute inset-0 bg-linear-to-t from-black/85 via-black/35 to-transparent" />
+                  <div className="absolute bottom-0 left-0 right-0 p-4">
+                    <h3 className="text-white font-semibold text-sm">{cat.name === 'Body Care' ? 'Personal & body Care' : cat.name}</h3>
+                    <p className="text-white/90 text-xs">View all products</p>
+                  </div>
+                </Link>
+              );
+            });
+          })()}
         </div>
       </section>
 

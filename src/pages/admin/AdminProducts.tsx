@@ -55,7 +55,7 @@ const toAdminProduct = (p: Product): AdminProduct => {
   };
 };
 
-const CATEGORIES = ['Skin Care', 'Hair Care', 'Body Care', 'Personal Care'];
+const CATEGORIES = ['Skin Care', 'Hair Care', 'Personal Care'];
 const MAX_PRODUCT_IMAGES = 8;
 
 const normalizeTags = (values: string[]) => {
