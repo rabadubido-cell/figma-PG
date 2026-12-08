@@ -154,7 +154,7 @@ export default function HomePage() {
           <div className="relative min-w-0 overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--card)]">
             <div className="relative w-full">
               <img
-                src="src\categoryImages\HomepageNewHeroImage.png"
+                src="HomepageNewHeroImage.png"
                 alt="Beauty products"
                 className="aspect-[4/3] w-full object-cover"
               />
