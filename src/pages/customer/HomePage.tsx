@@ -15,6 +15,7 @@ import { resolveVariant } from '../../lib/variant';
 import skinCareImg from '../../categoryImages/SkinCare.png';
 import hairCareImg from '../../categoryImages/HairCare.png';
 import personalBodyCareImg from '../../categoryImages/PersonalAndBodyCare.png';
+import heroImg from '../../categoryImages/HomepageNewHeroImage.png';
 
 function ProductCard({ product, onExpand }: { product: Product; onExpand: (p: Product) => void }) {
   const { addToCart, toggleWishlist, wishlist } = useCart();
@@ -154,7 +155,7 @@ export default function HomePage() {
           <div className="relative min-w-0 overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--card)]">
             <div className="relative w-full">
               <img
-                src="HomepageNewHeroImage.png"
+                src={skinCareImg} 
                 alt="Beauty products"
                 className="aspect-[4/3] w-full object-cover"
               />
