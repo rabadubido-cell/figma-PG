@@ -101,7 +101,7 @@ export default function AdminOrders() {
         <p role="alert" className="text-sm text-[var(--danger-fg)] mb-4">{error}</p>
       ) : null}
       <ToastContainer toasts={toasts} onRemove={remove} />
-      <div className="flex flex-col gap-6 animate-fade-in">
+      <div className="flex flex-col gap-6 animate-fade-in overflow-x-hidden">
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-xl font-bold">Online Orders</h1>
