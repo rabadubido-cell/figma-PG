@@ -192,26 +192,26 @@ export default function AdminOrders() {
           size="xl"
         >
           {detail && (
-            <div className="flex flex-col gap-6">
+            <div className="flex min-w-0 flex-col gap-6 overflow-x-hidden">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
                   <h3 className="font-semibold mb-3">Order Information</h3>
                   <div className="space-y-2 text-sm">
                     <div className="flex justify-between border-b border-[var(--border)] py-2">
                       <span className="text-[var(--muted-foreground)]">Order #</span>
-                      <span className="font-mono font-semibold">{detail.order_id}</span>
+                      <span className="font-mono font-semibold text-right break-all min-w-0">{detail.order_id}</span>
                     </div>
                     <div className="flex justify-between border-b border-[var(--border)] py-2">
                       <span className="text-[var(--muted-foreground)]">Customer</span>
-                      <span>{detail.shipping_name || '—'}</span>
+                      <span className="text-right break-words min-w-0">{detail.shipping_name || '—'}</span>
                     </div>
                     <div className="flex justify-between border-b border-[var(--border)] py-2">
                       <span className="text-[var(--muted-foreground)]">Email</span>
-                      <span>{detail.shipping_email || '—'}</span>
+                      <span className="text-right break-all min-w-0">{detail.shipping_email || '—'}</span>
                     </div>
                     <div className="flex justify-between border-b border-[var(--border)] py-2">
                       <span className="text-[var(--muted-foreground)]">Phone</span>
-                      <span>{detail.shipping_phone || '—'}</span>
+                      <span className="text-right break-words min-w-0">{detail.shipping_phone || '—'}</span>
                     </div>
                     <div className="flex justify-between border-b border-[var(--border)] py-2">
                       <span className="text-[var(--muted-foreground)]">Date</span>
@@ -230,9 +230,9 @@ export default function AdminOrders() {
                 <div>
                   <h3 className="font-semibold mb-3">Shipping Address</h3>
                   <div className="bg-[var(--secondary)] rounded-[var(--radius)] p-4 text-sm space-y-1">
-                    <div>{detail.shipping_address || '—'}</div>
-                    <div>{detail.shipping_city}, {detail.shipping_zip || '—'}</div>
-                    <div>{detail.shipping_country || 'Philippines'}</div>
+                    <div className="break-words">{detail.shipping_address || '—'}</div>
+                    <div className="break-words">{detail.shipping_city}, {detail.shipping_zip || '—'}</div>
+                    <div className="break-words">{detail.shipping_country || 'Philippines'}</div>
                   </div>
                   <div className="mt-4 flex items-center gap-2">
                     <span className="text-[var(--muted-foreground)] text-sm">Order Status:</span>
