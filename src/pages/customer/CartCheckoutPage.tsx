@@ -74,12 +74,6 @@ export default function CartCheckoutPage() {
   const [error, setError] = useState('');
   const [orderNumber, setOrderNumber] = useState('');
 
-  // Philippine address reference data (loaded from Supabase tables).
-  const [regions, setRegions] = useState<{ region_code: string; name: string }[]>([]);
-  const [provinces, setProvinces] = useState<{ province_code: string; name: string; region_code: string }[]>([]);
-  const [cities, setCities] = useState<{ city_code: string; name: string; zip_code: string }[]>([]);
-  const [barangays, setBarangays] = useState<{ barangay_code: string; name: string; zip_code?: string }[]>([]);
-
   // Saved addresses from customer profile for checkout selection
   type SavedAddress = {
     id: string;
@@ -101,23 +95,6 @@ export default function CartCheckoutPage() {
   const tax = cartTotal * VAT_RATE;
   const grandTotal = cartTotal + shippingFee + tax;
 
-  useEffect(() => {
-    let active = true;
-    void supabase
-      .from('philippine_regions')
-      .select('region_code, name')
-      .order('name')
-      .then(({ data, fetchError }) => {
-        if (!active) return;
-        if (fetchError) throw fetchError;
-        setRegions((data || []).map((r: any) => ({ region_code: r.region_code, name: r.name })));
-      })
-      .catch((cause) => {
-        if (active) console.error('Unable to load regions:', cause);
-      });
-    return () => { active = false; };
-  }, []);
-
   // Load saved addresses from customer profile
   useEffect(() => {
     let active = true;
@@ -128,9 +105,9 @@ export default function CartCheckoutPage() {
       .eq('user_id', user.id)
       .order('is_default', { ascending: false })
       .order('created_at', { ascending: false })
-      .then(({ data, fetchError }) => {
+      .then(({ data, error }) => {
         if (!active) return;
-        if (fetchError) throw fetchError;
+        if (error) { setError(error.message); return; }
         setSavedAddresses((data || []).map((a: any) => ({
           id: a.id,
           label: a.label,
@@ -145,66 +122,8 @@ export default function CartCheckoutPage() {
           is_default: a.is_default,
         })));
       })
-      .catch((cause) => console.error('Unable to load saved addresses:', cause));
     return () => { active = false; };
   }, [user?.id]);
-
-  const handleRegionChange = (value: string) => {
-    setShipping((p) => ({ ...p, region: value, province: '', city: '', barangay: '', zip: '' }));
-    setProvinces([]);
-    setCities([]);
-    setBarangays([]);
-    if (!value) return;
-    void supabase
-      .from('philippine_provinces')
-      .select('province_code, name, region_code')
-      .eq('region_code', value)
-      .order('name')
-      .then(({ data, fetchError }) => {
-        if (fetchError) throw fetchError;
-        setProvinces((data || []).map((p: any) => ({ province_code: p.province_code, name: p.name, region_code: p.region_code })));
-      })
-      .catch((cause) => console.error('Unable to load provinces:', cause));
-  };
-
-  const handleProvinceChange = (value: string) => {
-    setShipping((p) => ({ ...p, province: value, city: '', barangay: '', zip: '' }));
-    setCities([]);
-    setBarangays([]);
-    if (!value) return;
-    void supabase
-      .from('philippine_cities_municipalities')
-      .select('city_code, name, zip_code')
-      .eq('province_code', value)
-      .order('name')
-      .then(({ data, fetchError }) => {
-        if (fetchError) throw fetchError;
-        setCities((data || []).map((c: any) => ({ city_code: c.city_code, name: c.name, zip_code: c.zip_code })));
-      })
-      .catch((cause) => console.error('Unable to load cities:', cause));
-  };
-
-  const handleCityChange = (value: string) => {
-    const city = cities.find((c) => c.city_code === value);
-    setShipping((p) => ({ ...p, city: value, barangay: '', zip: city?.zip_code || '' }));
-    setBarangays([]);
-    if (!value) return;
-    void supabase
-      .from('philippine_barangays')
-      .select('barangay_code, name, zip_code')
-      .eq('city_code', value)
-      .order('name')
-      .then(({ data, fetchError }) => {
-        if (fetchError) throw fetchError;
-        setBarangays((data || []).map((b: any) => ({ barangay_code: b.barangay_code, name: b.name, zip_code: b.zip_code })));
-      })
-      .catch((cause) => console.error('Unable to load barangays:', cause));
-  };
-
-  const handleBarangayChange = (value: string) => {
-    const barangay = barangays.find((b) => b.barangay_code === value);
-    setShipping((p) => ({ ...p, barangay: value, zip: barangay?.zip_code || p.zip }));
-  };
 
   const selectSavedAddress = (address: SavedAddress) => {
     setSelectedAddressId(address.id);
@@ -219,53 +138,11 @@ export default function CartCheckoutPage() {
       zip: address.zip,
       phone: address.phone,
     }));
-    // Load provinces for the selected region
-    if (address.region) {
-      void supabase
-        .from('philippine_provinces')
-        .select('province_code, name, region_code')
-        .eq('region_code', address.region)
-        .order('name')
-        .then(({ data, fetchError }) => {
-          if (fetchError) throw fetchError;
-          setProvinces((data || []).map((p: any) => ({ province_code: p.province_code, name: p.name, region_code: p.region_code })));
-        })
-        .catch((cause) => console.error('Unable to load provinces:', cause));
-    }
-    // Load cities for the selected province
-    if (address.province) {
-      void supabase
-        .from('philippine_cities_municipalities')
-        .select('city_code, name, zip_code')
-        .eq('province_code', address.province)
-        .order('name')
-        .then(({ data, fetchError }) => {
-          if (fetchError) throw fetchError;
-          setCities((data || []).map((c: any) => ({ city_code: c.city_code, name: c.name, zip_code: c.zip_code })));
-        })
-        .catch((cause) => console.error('Unable to load cities:', cause));
-    }
-    // Load barangays for the selected city
-    if (address.city) {
-      void supabase
-        .from('philippine_barangays')
-        .select('barangay_code, name, zip_code')
-        .eq('city_code', address.city)
-        .order('name')
-        .then(({ data, fetchError }) => {
-          if (fetchError) throw fetchError;
-          setBarangays((data || []).map((b: any) => ({ barangay_code: b.barangay_code, name: b.name, zip_code: b.zip_code })));
-        })
-        .catch((cause) => console.error('Unable to load barangays:', cause));
-    }
   };
 
   const selectNewAddress = () => {
     setSelectedAddressId(null);
     setShipping((prev) => ({ ...prev, region: '', province: '', city: '', barangay: '', zip: '' }));
-    setProvinces([]);
-    setCities([]);
-    setBarangays([]);
   };
 
   // A cart built before a variant expired/was archived still points at the old

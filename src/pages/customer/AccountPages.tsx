@@ -13,6 +13,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useToast, ToastContainer } from '../../components/ui';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase';
 import { safeImage } from '../../lib/image';
+import { philippineRegions, philippineProvinces, getPhilippineProvincesByRegion, getPhilippineCitiesByProvince, getPhilippineBarangaysByCity } from '../../domain/philippines-geography';
 import { resolveVariant } from '../../lib/variant';
 
 // ─── Login Page ───────────────────────────────────────────────────────────────
@@ -605,12 +606,7 @@ function AddressesSection({ addToast }: any) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editAddr, setEditAddr] = useState<Address | null>(null);
   const [form, setForm] = useState({ label: 'Home', name: '', line1: '', region: '', province: '', city: '', barangay: '', zip: '', phone: '' });
-
-  // Philippine address reference data for cascading dropdowns
-  const [regions, setRegions] = useState<{ region_code: string; name: string }[]>([]);
-  const [provinces, setProvinces] = useState<{ province_code: string; name: string; region_code: string }[]>([]);
-  const [cities, setCities] = useState<{ city_code: string; name: string; zip_code: string }[]>([]);
-  const [barangays, setBarangays] = useState<{ barangay_code: string; name: string; zip_code?: string }[]>([]);
+  const [barangayOptions, setBarangayOptions] = useState<{ value: string; label: string }[]>([]);
 
   useEffect(() => {
     if (!user) return;
@@ -632,23 +628,7 @@ function AddressesSection({ addToast }: any) {
     });
   }, [user?.id]);
 
-  // Load regions for cascading address dropdowns
-  useEffect(() => {
-    let active = true;
-    void supabase
-      .from('philippine_regions')
-      .select('region_code, name')
-      .order('name')
-      .then(({ data, fetchError }) => {
-        if (!active) return;
-        if (fetchError) throw fetchError;
-        setRegions((data || []).map((r: any) => ({ region_code: r.region_code, name: r.name })));
-      })
-      .catch((cause) => console.error('Unable to load regions:', cause));
-    return () => { active = false; };
-  }, []);
-
-  const openAdd = () => { setEditAddr(null); setForm({ label: 'Home', name: '', line1: '', region: '', province: '', city: '', barangay: '', zip: '', phone: '' }); setProvinces([]); setCities([]); setBarangays([]); setModalOpen(true); };
+  const openAdd = () => { setEditAddr(null); setForm({ label: 'Home', name: '', line1: '', region: '', province: '', city: '', barangay: '', zip: '', phone: '' }); setBarangayOptions([]); setModalOpen(true); };
   const openEdit = (a: Address) => {
     setEditAddr(a);
     setForm({
@@ -662,54 +642,17 @@ function AddressesSection({ addToast }: any) {
       zip: a.zip,
       phone: a.phone,
     });
-    // Load cascading dropdown data for the saved location
-    if (a.region) {
-      void supabase
-        .from('philippine_provinces')
-        .select('province_code, name, region_code')
-        .eq('region_code', a.region)
-        .order('name')
-        .then(({ data, fetchError }) => {
-          if (fetchError) throw fetchError;
-          setProvinces((data || []).map((p: any) => ({ province_code: p.province_code, name: p.name, region_code: p.region_code })));
-        })
-        .catch((cause) => console.error('Unable to load provinces:', cause));
-    }
-    if (a.province) {
-      void supabase
-        .from('philippine_cities_municipalities')
-        .select('city_code, name, zip_code')
-        .eq('province_code', a.province)
-        .order('name')
-        .then(({ data, fetchError }) => {
-          if (fetchError) throw fetchError;
-          setCities((data || []).map((c: any) => ({ city_code: c.city_code, name: c.name, zip_code: c.zip_code })));
-        })
-        .catch((cause) => console.error('Unable to load cities:', cause));
-    }
-    if (a.city) {
-      void supabase
-        .from('philippine_barangays')
-        .select('barangay_code, name, zip_code')
-        .eq('city_code', a.city)
-        .order('name')
-        .then(({ data, fetchError }) => {
-          if (fetchError) throw fetchError;
-          setBarangays((data || []).map((b: any) => ({ barangay_code: b.barangay_code, name: b.name, zip_code: b.zip_code })));
-        })
-        .catch((cause) => console.error('Unable to load barangays:', cause));
-    }
+    void loadBarangays(a.province || '', a.city);
     setModalOpen(true);
   };
 
   const save = async () => {
     if (!user) return;
     const isDefault = editAddr ? editAddr.isDefault : addresses.length === 0;
-    // Resolve names from loaded arrays so names (not codes) are stored
-    const regionName = regions.find(r => r.region_code === form.region)?.name || form.region;
-    const provinceName = provinces.find(p => p.province_code === form.province)?.name || form.province;
-    const cityName = cities.find(c => c.city_code === form.city)?.name || form.city;
-    const barangayName = barangays.find(b => b.barangay_code === form.barangay)?.name || form.barangay;
+    const regionName = form.region;
+    const provinceName = form.province;
+    const cityName = form.city;
+    const barangayName = form.barangay;
     const payload = { user_id: user.id, label: form.label, full_name: form.name, line1: form.line1, city: cityName, zip: form.zip, phone: form.phone, is_default: isDefault, region: regionName, province: provinceName, barangay: barangayName };
     const { data, error } = editAddr
       ? await supabase.from('user_addresses').update(payload).eq('address_id', editAddr.id).eq('user_id', user.id).select().single()
@@ -722,62 +665,41 @@ function AddressesSection({ addToast }: any) {
     setModalOpen(false);
   };
 
-  // Cascading Philippine address handlers
+  // Cascading Philippine address handlers (names stored; codes resolved for lookups)
+  const regionCodeByName = (name: string) => philippineRegions.find((r) => r.name === name)?.code;
+  const provinceCodeByName = (name: string) => philippineProvinces.find((p) => p.name === name)?.code;
+  const cityCodeByName = (provinceName: string, cityName: string) => {
+    const pCode = provinceCodeByName(provinceName);
+    if (!pCode) return undefined;
+    return getPhilippineCitiesByProvince(pCode).find((c) => c.name === cityName)?.code;
+  };
+
+  const regionOptions = philippineRegions.map((r) => ({ value: r.name, label: r.name }));
+  const provinceOptions = form.region
+    ? getPhilippineProvincesByRegion(regionCodeByName(form.region) ?? '').map((p) => ({ value: p.name, label: p.name }))
+    : philippineProvinces.map((p) => ({ value: p.name, label: p.name }));
+  const cityOptions = form.province
+    ? getPhilippineCitiesByProvince(provinceCodeByName(form.province) ?? '').map((c) => ({ value: c.name, label: c.name }))
+    : [];
+
+  const loadBarangays = async (provinceName: string, cityName: string) => {
+    const cityCode = cityCodeByName(provinceName, cityName);
+    if (!cityCode) { setBarangayOptions([]); return; }
+    const barangays = await getPhilippineBarangaysByCity(cityCode);
+    setBarangayOptions(barangays.map((b) => ({ value: b.name, label: b.name })));
+  };
+
   const handleRegionChange = (value: string) => {
-    setForm((p) => ({ ...p, region: value, province: '', city: '', barangay: '', zip: '' }));
-    setProvinces([]);
-    setCities([]);
-    setBarangays([]);
-    if (!value) return;
-    void supabase
-      .from('philippine_provinces')
-      .select('province_code, name, region_code')
-      .eq('region_code', value)
-      .order('name')
-      .then(({ data, fetchError }) => {
-        if (fetchError) throw fetchError;
-        setProvinces((data || []).map((p: any) => ({ province_code: p.province_code, name: p.name, region_code: p.region_code })));
-      })
-      .catch((cause) => console.error('Unable to load provinces:', cause));
+    setForm((p) => ({ ...p, region: value, province: '', city: '', barangay: '' }));
+    setBarangayOptions([]);
   };
-
   const handleProvinceChange = (value: string) => {
-    setForm((p) => ({ ...p, province: value, city: '', barangay: '', zip: '' }));
-    setCities([]);
-    setBarangays([]);
-    if (!value) return;
-    void supabase
-      .from('philippine_cities_municipalities')
-      .select('city_code, name, zip_code')
-      .eq('province_code', value)
-      .order('name')
-      .then(({ data, fetchError }) => {
-        if (fetchError) throw fetchError;
-        setCities((data || []).map((c: any) => ({ city_code: c.city_code, name: c.name, zip_code: c.zip_code })));
-      })
-      .catch((cause) => console.error('Unable to load cities:', cause));
+    setForm((p) => ({ ...p, province: value, city: '', barangay: '' }));
+    setBarangayOptions([]);
   };
-
   const handleCityChange = (value: string) => {
-    const city = cities.find((c) => c.city_code === value);
-    setForm((p) => ({ ...p, city: value, barangay: '', zip: city?.zip_code || '' }));
-    setBarangays([]);
-    if (!value) return;
-    void supabase
-      .from('philippine_barangays')
-      .select('barangay_code, name, zip_code')
-      .eq('city_code', value)
-      .order('name')
-      .then(({ data, fetchError }) => {
-        if (fetchError) throw fetchError;
-        setBarangays((data || []).map((b: any) => ({ barangay_code: b.barangay_code, name: b.name, zip_code: b.zip_code })));
-      })
-      .catch((cause) => console.error('Unable to load barangays:', cause));
-  };
-
-  const handleBarangayChange = (value: string) => {
-    const barangay = barangays.find((b) => b.barangay_code === value);
-    setForm((p) => ({ ...p, barangay: value, zip: barangay?.zip_code || p.zip }));
+    setForm((p) => ({ ...p, city: value, barangay: '' }));
+    void loadBarangays(form.province, value);
   };
 
   const remove = async (id: string) => {
@@ -844,30 +766,29 @@ function AddressesSection({ addToast }: any) {
             label="Region *"
             value={form.region}
             onChange={(e) => handleRegionChange(e.target.value)}
-            options={[{ value: '', label: 'Select region…' }, ...regions.map((r) => ({ value: r.region_code, label: r.name }))]}
+            options={[{ value: '', label: 'Select region…' }, ...regionOptions]}
             className="sm:col-span-2"
           />
           <Select
             label="Province *"
             value={form.province}
             onChange={(e) => handleProvinceChange(e.target.value)}
-            options={[{ value: '', label: 'Select province…' }, ...provinces.filter(p => p.region_code === form.region).map((p) => ({ value: p.province_code, label: p.name }))]}
-            disabled={!form.region}
+            options={[{ value: '', label: 'Select province…' }, ...provinceOptions]}
             className="sm:col-span-2"
           />
           <Select
             label="City / Municipality *"
             value={form.city}
             onChange={(e) => handleCityChange(e.target.value)}
-            options={[{ value: '', label: 'Select city…' }, ...cities.map((c) => ({ value: c.city_code, label: c.name }))]}
+            options={[{ value: '', label: 'Select city…' }, ...cityOptions]}
             disabled={!form.province}
             className="sm:col-span-2"
           />
           <Select
             label="Barangay *"
             value={form.barangay}
-            onChange={(e) => handleBarangayChange(e.target.value)}
-            options={[{ value: '', label: 'Select barangay…' }, ...barangays.map((b) => ({ value: b.barangay_code, label: b.name }))]}
+            onChange={(e) => setForm((p) => ({ ...p, barangay: e.target.value }))}
+            options={[{ value: '', label: 'Select barangay…' }, ...barangayOptions]}
             disabled={!form.city}
             className="sm:col-span-2"
           />
