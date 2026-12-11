@@ -261,11 +261,15 @@ Deno.serve(async request => {
 
     if (Object.keys(updates).length === 0) return response(400, { error: 'At least one field is required to update.' });
 
-    const { error: updateError } = await adminClient.auth.admin.updateUserById(id, updates);
-    if (updateError) return response(400, { error: updateError.message || 'Unable to update user credentials.' });
+    const authUpdates: { email?: string } = {};
+    if (typeof updates.email === 'string') authUpdates.email = updates.email;
+    if (Object.keys(authUpdates).length > 0) {
+      const { error: updateError } = await adminClient.auth.admin.updateUserById(id, authUpdates);
+      if (updateError) return response(400, { error: updateError.message || 'Unable to update user credentials.' });
+    }
 
     const { error: profileError } = await adminClient.from('profiles').update(updates).eq('user_id', id);
-    if (profileError) return response(400, { error: `Auth updated but profile update failed: ${profileError.message}.` });
+    if (profileError) return response(400, { error: `Profile update failed: ${profileError.message}.` });
 
     const { error: auditError } = await adminClient.from('user_activity_log').insert({
       actor_id: actorId,

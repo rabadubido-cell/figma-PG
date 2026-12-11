@@ -584,7 +584,7 @@ export async function changeUserPassword(userId: string, newPassword: string) {
   return data;
 }
 
-export async function updateUserCredentials(userId: string, updates: { email?: string; role?: string; account_status?: 'Active' | 'Inactive' }) {
+export async function updateUserCredentials(userId: string, updates: { email?: string; first_name?: string; last_name?: string; role?: string; account_status?: 'Active' | 'Inactive' }) {
   const { data, error } = await supabase.functions.invoke('manage-user', { body: { action: 'update', id: userId, ...updates } });
   if (error) {
     const context = 'context' in error ? error.context : undefined;

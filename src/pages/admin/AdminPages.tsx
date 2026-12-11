@@ -1634,6 +1634,8 @@ export function AdminUsers() {
     try {
       await updateUserCredentialsApi(target.id, {
         email: editForm.email.trim(),
+        first_name: editForm.name.trim().split(' ')[0] || '',
+        last_name: editForm.name.trim().split(' ').slice(1).join(' ') || '',
         role: editForm.role,
       });
       addToast('success', `${target.name} was updated.`);
