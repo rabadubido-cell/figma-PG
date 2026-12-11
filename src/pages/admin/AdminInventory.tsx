@@ -42,6 +42,7 @@ interface StockRow {
   isOutOfStock: boolean;
   isLowStock: boolean;
   expiryDate: string | null;
+  status: string;
 }
 interface InventoryActionTarget {
   inventoryId: string;
@@ -305,7 +306,7 @@ export default function AdminInventory() {
       const { error: archiveError } = await supabase
         .from('products')
         .update({ status: 'Archived' })
-        .eq('product_id', archiveTarget.id);
+        .eq('product_id', archiveTarget.inventoryId);
       if (archiveError) { addToast('error', 'Try again'); setArchiving(false); return; }
 
       // Movement history for archive
@@ -322,13 +323,13 @@ export default function AdminInventory() {
 
       // Activity log
       await logActivity('product.archived', {
-        product_id: archiveTarget.id,
+        product_id: archiveTarget.inventoryId,
         product_name: archiveTarget.product,
         variant_label: archiveTarget.variantLabel,
         actor_role: user?.role,
       });
 
-      addToast('info', `${archiveTarget.name} was archived.`);
+      addToast('info', `${archiveTarget.product} was archived.`);
       setArchiveTarget(null);
       await loadInventory();
     } finally {
@@ -343,7 +344,7 @@ export default function AdminInventory() {
       const { error: restoreError } = await supabase
         .from('products')
         .update({ status: 'Active' })
-        .eq('product_id', restoreTarget.id);
+        .eq('product_id', restoreTarget.inventoryId);
       if (restoreError) { addToast('error', 'Try again'); setRestoring(false); return; }
 
       // Movement history for restore
@@ -360,13 +361,13 @@ export default function AdminInventory() {
 
       // Activity log
       await logActivity('product.restored', {
-        product_id: restoreTarget.id,
+        product_id: restoreTarget.inventoryId,
         product_name: restoreTarget.product,
         variant_label: restoreTarget.variantLabel,
         actor_role: user?.role,
       });
 
-      addToast('success', `${restoreTarget.name} was restored.`);
+      addToast('success', `${restoreTarget.product} was restored.`);
       setRestoreTarget(null);
       await loadInventory();
     } finally {
@@ -378,7 +379,7 @@ export default function AdminInventory() {
     if (!permanentDeleteTarget) return;
     setDeleting(true);
     try {
-      const archivedProduct = inventory.find(product => product.id === permanentDeleteTarget.id);
+      const archivedProduct = inventory.find(product => product.productId === permanentDeleteTarget.id);
       const variantIds = archivedProduct?.variantRows.map(v => v.variantId) || [];
 
       // Delete dependent rows first so FK constraints don't block product deletion.
@@ -388,7 +389,7 @@ export default function AdminInventory() {
         await supabase.from('purchase_order_items').delete().in('variant_id', variantIds);
         await supabase.from('cart_items').delete().in('variant_id', variantIds);
         await supabase.from('inventory').delete().in('variant_id', variantIds);
-        await supabase.from('product_variants').delete().in('product_id', permanentDeleteTarget.id);
+        await supabase.from('product_variants').delete().in('product_id', [permanentDeleteTarget.id]);
       }
       await supabase.from('wishlist_items').delete().eq('product_id', permanentDeleteTarget.id);
       await supabase.from('product_reviews').delete().eq('product_id', permanentDeleteTarget.id);
@@ -658,7 +659,7 @@ export default function AdminInventory() {
                   <>
                     {canManageInventory && <>
                       <button type="button" onClick={() => setRestoreTarget(target)} className="p-1.5 hover:bg-[var(--success-bg)]/20 rounded transition-colors text-[var(--muted-foreground)] hover:text-[var(--success-fg)]" title="Restore product" aria-label={`Restore ${target.product}`}><RotateCcw size={14} /></button>
-                      <button type="button" onClick={() => setPermanentDeleteTarget(target)} className="p-1.5 hover:bg-[var(--danger-bg)]/20 rounded transition-colors text-[var(--muted-foreground)] hover:text-[var(--danger-fg)]" title="Delete permanently" aria-label={`Delete ${target.product} permanently`}><Trash2 size={14} /></button>
+                      <button type="button" onClick={() => setPermanentDeleteTarget({ id: target.inventoryId, name: target.product })} className="p-1.5 hover:bg-[var(--danger-bg)]/20 rounded transition-colors text-[var(--muted-foreground)] hover:text-[var(--danger-fg)]" title="Delete permanently" aria-label={`Delete ${target.product} permanently`}><Trash2 size={14} /></button>
                     </>}
                   </>
                 ) : (
@@ -743,7 +744,7 @@ export default function AdminInventory() {
 
         <Modal open={!!archiveTarget} onClose={() => setArchiveTarget(null)} title="Archive Product" size="sm">
           <p className="text-sm text-[var(--muted-foreground)] mb-6">
-            {archiveTarget?.name} will be archived and removed from the inventory list. Existing order history is preserved.
+            {archiveTarget?.product} will be archived and removed from the inventory list. Existing order history is preserved.
           </p>
           <div className="flex gap-3">
             <Button variant="outline" onClick={() => setArchiveTarget(null)} className="flex-1">Cancel</Button>
@@ -753,7 +754,7 @@ export default function AdminInventory() {
 
         <Modal open={!!restoreTarget} onClose={() => setRestoreTarget(null)} title="Restore Product" size="sm">
           <p className="text-sm text-[var(--muted-foreground)] mb-6">
-            Restore {restoreTarget?.name} back to the active inventory list?
+            Restore {restoreTarget?.product} back to the active inventory list?
           </p>
           <div className="flex gap-3">
             <Button variant="outline" onClick={() => setRestoreTarget(null)} className="flex-1">Cancel</Button>

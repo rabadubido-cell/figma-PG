@@ -43,11 +43,11 @@ export default function AdminOrders() {
     setLoading(true);
     setError('');
     try {
-      const { data, fetchError } = await supabase
+      const { data, error } = await supabase
         .from('orders')
         .select('order_id, user_id, total_amount, subtotal, shipping_fee, tax, status, payment_method, payment_status, shipping_name, shipping_email, shipping_phone, shipping_address, shipping_city, shipping_zip, shipping_country, created_at, order_items(order_item_id, quantity, price_at_purchase, product_variants(id:variant_id, size, products(id:product_id, name, image, brands(name))))')
         .order('created_at', { ascending: false });
-      if (fetchError) throw fetchError;
+      if (error) throw error;
       setOrders((data || []).map((o: any) => ({
         ...o,
         total: Number(o.total_amount || 0),
@@ -120,7 +120,7 @@ export default function AdminOrders() {
                 return (
                   <button
                     key={value}
-                    onClick={() => setStatusFilter(value)}
+                    onClick={() => setStatusFilter(value as typeof statusFilter)}
                     className={`px-3 py-1.5 rounded-[var(--radius)] text-sm font-medium border transition-colors ${
                       active
                         ? 'bg-[var(--primary)] text-white border-[var(--primary)]'

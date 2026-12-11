@@ -7,7 +7,7 @@ import { Plus, Edit2, Eye, FileDown, BarChart2, Brain, Lightbulb, Users, Shoppin
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import { Button, Badge, DataTable, Modal, Input, Select, Card, EmptyState, Tabs, LoadingState } from '../../components/ui';
 import AdminSidebar from '../../components/AdminSidebar';
-import { createPurchaseOrder, createSupplierBrand, createSupplierCatalog, fetchAdminUsers, fetchCategoryOptions, fetchCustomers, fetchProductSales, fetchPurchaseCatalog, fetchPurchases, fetchRecommendationRules, fetchSuppliers, fetchTransactions, fetchSalesSummary, manageUser, deleteUser, changeUserPassword, updateUserCredentials, receivePurchaseOrder, saveRecommendationRule, setCustomerAccountStatus, setSupplierStatus, upsertSupplier } from '../../lib/adminData';
+import { createPurchaseOrder, createSupplierBrand, createSupplierCatalog, fetchAdminUsers, fetchCategoryOptions, fetchCustomers, fetchProductSales, fetchPurchaseCatalog, fetchPurchases, fetchRecommendationRules, fetchSuppliers, fetchTransactions, fetchSalesSummary, manageUser, deleteUser, changeUserPassword as changeUserPasswordApi, updateUserCredentials as updateUserCredentialsApi, receivePurchaseOrder, saveRecommendationRule, setCustomerAccountStatus, setSupplierStatus, upsertSupplier } from '../../lib/adminData';
 import type { PurchaseCatalogProduct } from '../../lib/adminData';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase';
 import { recommendProducts } from '../../lib/recommendations';
@@ -1614,7 +1614,7 @@ export function AdminUsers() {
     }
     setSaving(true);
     try {
-      await changeUserPassword(passwordForm.targetId, passwordForm.newPassword);
+      await changeUserPasswordApi(passwordForm.targetId, passwordForm.newPassword);
       addToast('success', 'Password changed successfully.');
       setPasswordModalOpen(false);
       setPasswordForm({ targetId: '', newPassword: '' });
@@ -1632,10 +1632,8 @@ export function AdminUsers() {
     }
     setSaving(true);
     try {
-      await updateUserCredentials(target.id, {
+      await updateUserCredentialsApi(target.id, {
         email: editForm.email.trim(),
-        first_name: editForm.name.trim().split(' ')[0] || '',
-        last_name: editForm.name.trim().split(' ').slice(1).join(' ') || '',
         role: editForm.role,
       });
       addToast('success', `${target.name} was updated.`);
