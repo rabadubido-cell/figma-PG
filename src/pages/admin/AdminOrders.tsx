@@ -110,27 +110,29 @@ export default function AdminOrders() {
         </div>
 
         <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-5">
-          <div className="flex flex-wrap items-center gap-4 mb-4">
-            <span className="text-sm font-medium text-[var(--muted-foreground)]">Filter by status:</span>
-            <div className="flex gap-1">
-              {STATUS_FILTERS.map((filter) => {
-                const label = filter.label;
-                const value = filter.value;
-                const active = statusFilter === value;
-                return (
-                  <button
-                    key={value}
-                    onClick={() => setStatusFilter(value as typeof statusFilter)}
-                    className={`px-3 py-1.5 rounded-[var(--radius)] text-sm font-medium border transition-colors ${
-                      active
-                        ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
-                        : 'border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--secondary)]'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
+          <div className="mb-4 flex items-center gap-3">
+            <span className="whitespace-nowrap text-sm font-medium text-[var(--muted-foreground)]">Filter by status:</span>
+            <div className="overflow-x-auto">
+              <div className="flex min-w-max gap-1">
+                {STATUS_FILTERS.map((filter) => {
+                  const label = filter.label;
+                  const value = filter.value;
+                  const active = statusFilter === value;
+                  return (
+                    <button
+                      key={value}
+                      onClick={() => setStatusFilter(value as typeof statusFilter)}
+                      className={`px-3 py-1.5 rounded-[var(--radius)] text-sm font-medium border transition-colors ${
+                        active
+                          ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                          : 'border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--secondary)]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
@@ -259,7 +261,7 @@ export default function AdminOrders() {
 
               <div className="border-t border-[var(--border)] pt-4">
                 <h3 className="font-semibold mb-3">Items in this order</h3>
-                <div className="flex max-h-64 flex-col gap-2 overflow-y-auto pr-1 border border-[var(--border)] rounded-[var(--radius)] bg-[var(--card)]">
+                <div className="flex max-h-64 flex-col gap-2 overflow-y-auto overflow-x-hidden pr-1 border border-[var(--border)] rounded-[var(--radius)] bg-[var(--card)]">
                   {(detail.order_items || []).map((item: any, index: number) => {
                     const variant = item.product_variants || {};
                     const product = variant.products || {};
@@ -272,7 +274,7 @@ export default function AdminOrders() {
                           className="w-12 h-12 object-cover rounded-[var(--radius)] bg-[var(--secondary)] flex-shrink-0"
                         />
                         <div className="flex-1 min-w-0">
-                          <div className="text-sm font-medium">{product.name || 'Product'}</div>
+                          <div className="text-sm font-medium truncate">{product.name || 'Product'}</div>
                           <div className="text-xs text-[var(--muted-foreground)]">
                             {brand.name ? `${brand.name} · ` : ''}{variant.size ? `Size: ${variant.size}` : ''}
                           </div>
