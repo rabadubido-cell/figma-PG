@@ -349,8 +349,8 @@ export function AdminPurchases() {
   const [error, setError] = useState('');
   const { toasts, add: addToast, remove } = useToast();
 
-  const loadData = async () => {
-    setLoading(true);
+  const loadData = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const [purchases, suppliers, products] = await Promise.all([fetchPurchases(), fetchSuppliers(), fetchPurchaseCatalog()]);
       setPurchaseList(purchases);
@@ -360,10 +360,18 @@ export function AdminPurchases() {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to load purchase order data.');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
   useEffect(() => { void loadData(); }, []);
+
+  useEffect(() => {
+    const channel = supabase
+      .channel('admin-purchases-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'purchase_orders' }, () => { void loadData(true); })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, []);
 
   // Editing a choice invalidates everything below it, and completing the last
   // line immediately opens a fresh one so a multi-line order is one click each.

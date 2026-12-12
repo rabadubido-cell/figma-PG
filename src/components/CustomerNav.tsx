@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ShoppingBag, Heart, User, Search, Menu, X } from 'lucide-react';
+import { ShoppingBag, Heart, User, Search, Menu, X, Bell } from 'lucide-react';
 import { useCart } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { useCatalog } from '../context/CatalogContext';
 import { ThemeToggle } from './ThemeToggle';
 import { fetchSearchSuggestions, type SearchSuggestion } from '../lib/searchSuggestions';
 import { safeImage } from '../lib/image';
+import { fetchNotifications, markNotificationRead, markAllNotificationsRead, type AppNotification } from '../lib/adminData';
+import { supabase } from '../lib/supabase';
 
 export default function CustomerNav() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -14,6 +16,8 @@ export default function CustomerNav() {
   const [searchQ, setSearchQ] = useState('');
   const [suggestions, setSuggestions] = useState<SearchSuggestion[]>([]);
   const [suggestionsLoading, setSuggestionsLoading] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifs, setNotifs] = useState<AppNotification[]>([]);
   const { cartCount } = useCart();
   const { user } = useAuth();
   const { products, loading: catalogLoading } = useCatalog();
@@ -29,6 +33,45 @@ export default function CustomerNav() {
       .finally(() => { if (active) setSuggestionsLoading(false); });
     return () => { active = false; };
   }, [searchOpen, user?.id]);
+
+  useEffect(() => {
+    if (!user) { setNotifs([]); return; }
+    let active = true;
+    void fetchNotifications().then(rows => { if (active) setNotifs(rows); }).catch(() => undefined);
+    const channel = supabase
+      .channel('customer-notifications:' + user.id)
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` },
+        (payload) => setNotifs(prev => [payload.new as AppNotification, ...prev].slice(0, 50)),
+      )
+      .subscribe();
+    return () => { active = false; void supabase.removeChannel(channel); };
+  }, [user?.id]);
+
+  const unreadCount = notifs.filter(n => !n.read).length;
+  const markAllRead = () => {
+    setNotifs(prev => prev.map(n => ({ ...n, read: true })));
+    void markAllNotificationsRead().catch(() => undefined);
+  };
+  const openNotification = (n: AppNotification) => {
+    if (!n.read) {
+      setNotifs(prev => prev.map(x => (x.notification_id === n.notification_id ? { ...x, read: true } : x)));
+      void markNotificationRead(n.notification_id).catch(() => undefined);
+    }
+    setNotifOpen(false);
+    navigate('/orders');
+  };
+  const timeAgo = (iso: string) => {
+    const diff = Date.now() - new Date(iso).getTime();
+    const m = Math.floor(diff / 60000);
+    if (m < 1) return 'just now';
+    if (m < 60) return `${m} min ago`;
+    const h = Math.floor(m / 60);
+    if (h < 24) return `${h} hr ago`;
+    const d = Math.floor(h / 24);
+    return `${d} day${d === 1 ? '' : 's'} ago`;
+  };
 
   const searchQuery = searchQ.trim().toLowerCase();
 
@@ -107,6 +150,41 @@ export default function CustomerNav() {
                 )}
               </Link>
               <ThemeToggle />
+              {user && (
+                <div className="relative">
+                  <button aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`} onClick={() => setNotifOpen(o => !o)} className="relative flex h-10 w-10 items-center justify-center rounded-full text-[var(--foreground)] transition-colors hover:bg-[var(--secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]">
+                    <Bell size={18} />
+                    {unreadCount > 0 && (
+                      <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[var(--primary)] text-white text-[10px] font-bold flex items-center justify-center">{unreadCount > 9 ? '9+' : unreadCount}</span>
+                    )}
+                  </button>
+                  {notifOpen && (
+                    <>
+                      <div className="fixed inset-0 z-30" onClick={() => setNotifOpen(false)} />
+                      <div className="absolute right-0 top-12 z-40 w-72 bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] shadow-xl overflow-hidden">
+                        <div className="px-4 py-3 border-b border-[var(--border)] flex items-center justify-between">
+                          <span className="font-semibold text-sm">Notifications</span>
+                          <button onClick={markAllRead} disabled={unreadCount === 0} className="text-xs text-[var(--primary)] font-medium hover:underline disabled:opacity-40 disabled:no-underline">Mark all read</button>
+                        </div>
+                        <div className="max-h-80 overflow-y-auto">
+                          {notifs.length === 0 ? (
+                            <p className="px-4 py-6 text-center text-xs text-[var(--muted-foreground)]">No notifications yet.</p>
+                          ) : notifs.map(n => (
+                            <button key={n.notification_id} onClick={() => openNotification(n)} className={`w-full flex items-start gap-3 px-4 py-3 border-b border-[var(--border)] last:border-0 hover:bg-[var(--secondary)] transition-colors text-left ${n.read ? '' : 'bg-[var(--secondary)]/40'}`}>
+                              <span className="w-2 h-2 rounded-full mt-1.5 flex-shrink-0 bg-[var(--primary)]" />
+                              <div className="flex-1 min-w-0">
+                                <p className={`text-xs leading-snug ${n.read ? 'text-[var(--muted-foreground)]' : 'font-medium text-[var(--foreground)]'}`}>{n.title}</p>
+                                <p className="text-[11px] text-[var(--muted-foreground)] leading-snug mt-0.5">{n.message}</p>
+                                <p className="text-[10px] text-[var(--muted-foreground)] mt-0.5">{timeAgo(n.created_at)}</p>
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
               <button aria-label="Open menu" onClick={() => setMenuOpen(true)} className="flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-[var(--secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] md:hidden">
                 <Menu size={18} />
               </button>

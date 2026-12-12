@@ -607,6 +607,7 @@ function AddressesSection({ addToast }: any) {
   const [editAddr, setEditAddr] = useState<Address | null>(null);
   const [form, setForm] = useState({ label: 'Home', name: '', line1: '', region: '', province: '', city: '', barangay: '', zip: '', phone: '' });
   const [barangayOptions, setBarangayOptions] = useState<{ value: string; label: string }[]>([]);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -647,22 +648,45 @@ function AddressesSection({ addToast }: any) {
   };
 
   const save = async () => {
-    if (!user) return;
-    const isDefault = editAddr ? editAddr.isDefault : addresses.length === 0;
-    const regionName = form.region;
-    const provinceName = form.province;
-    const cityName = form.city;
-    const barangayName = form.barangay;
-    const payload = { user_id: user.id, label: form.label, full_name: form.name, line1: form.line1, city: cityName, zip: form.zip, phone: form.phone, is_default: isDefault, region: regionName, province: provinceName, barangay: barangayName };
-    const { data, error } = editAddr
-      ? await supabase.from('user_addresses').update(payload).eq('address_id', editAddr.id).eq('user_id', user.id).select().single()
-      : await supabase.from('user_addresses').insert(payload).select().single();
-    if (error) { addToast('error', error.message); return; }
-    if (isDefault) await supabase.from('user_addresses').update({ is_default: false }).eq('user_id', user.id).neq('address_id', data.id);
-    const nextAddress = { id: data.id, label: data.label, name: data.full_name, line1: data.line1, city: data.city, zip: data.zip, phone: data.phone || '', region: data.region, province: data.province, barangay: data.barangay, isDefault: data.is_default };
-    setAddresses(prev => editAddr ? prev.map(address => address.id === editAddr.id ? nextAddress : (isDefault ? { ...address, isDefault: false } : address)) : [...prev.map(address => isDefault ? { ...address, isDefault: false } : address), nextAddress]);
-    addToast('success', editAddr ? 'Address updated!' : 'Address added!');
-    setModalOpen(false);
+    if (!user || saving) return;
+    setSaving(true);
+    try {
+      const isDefault = editAddr ? editAddr.isDefault : addresses.length === 0;
+      const regionName = form.region;
+      const provinceName = form.province;
+      const cityName = form.city;
+      const barangayName = form.barangay;
+      const norm = (s: string) => s.trim().toLowerCase();
+
+      if (!editAddr) {
+        const dup = addresses.find(a =>
+          norm(a.name) === norm(form.name) &&
+          norm(a.line1) === norm(form.line1) &&
+          norm(a.region) === norm(regionName) &&
+          norm(a.province) === norm(provinceName) &&
+          norm(a.city) === norm(cityName) &&
+          norm(a.barangay) === norm(barangayName) &&
+          norm(a.zip) === norm(form.zip) &&
+          norm(a.phone) === norm(form.phone),
+        );
+        if (dup) { addToast('info', 'This address is already saved.'); setModalOpen(false); return; }
+        const { data: existing } = await supabase.from('user_addresses').select('address_id').eq('user_id', user.id).eq('full_name', form.name).eq('line1', form.line1).eq('zip', form.zip).limit(1);
+        if (existing && existing.length > 0) { addToast('info', 'This address is already saved.'); setModalOpen(false); return; }
+      }
+
+      const payload = { user_id: user.id, label: form.label, full_name: form.name, line1: form.line1, city: cityName, zip: form.zip, phone: form.phone, is_default: isDefault, region: regionName, province: provinceName, barangay: barangayName };
+      const { data, error } = editAddr
+        ? await supabase.from('user_addresses').update(payload).eq('address_id', editAddr.id).eq('user_id', user.id).select().single()
+        : await supabase.from('user_addresses').insert(payload).select().single();
+      if (error) { addToast('error', error.message); return; }
+      if (isDefault) await supabase.from('user_addresses').update({ is_default: false }).eq('user_id', user.id).neq('address_id', data.id);
+      const nextAddress = { id: data.id, label: data.label, name: data.full_name, line1: data.line1, city: data.city, zip: data.zip, phone: data.phone || '', region: data.region, province: data.province, barangay: data.barangay, isDefault: data.is_default };
+      setAddresses(prev => editAddr ? prev.map(address => address.id === editAddr.id ? nextAddress : (isDefault ? { ...address, isDefault: false } : address)) : [...prev.map(address => isDefault ? { ...address, isDefault: false } : address), nextAddress]);
+      addToast('success', editAddr ? 'Address updated!' : 'Address added!');
+      setModalOpen(false);
+    } finally {
+      setSaving(false);
+    }
   };
 
   // Cascading Philippine address handlers (names stored; codes resolved for lookups)
@@ -802,7 +826,7 @@ function AddressesSection({ addToast }: any) {
           <Input label="Phone" value={form.phone} onChange={set('phone')} placeholder="+63 912 345 6789" />
           <div className="flex gap-3 mt-2">
             <Button variant="outline" onClick={() => setModalOpen(false)} className="flex-1">Cancel</Button>
-            <Button onClick={save} className="flex-1">{editAddr ? 'Save Changes' : 'Add Address'}</Button>
+            <Button onClick={save} loading={saving} disabled={saving} className="flex-1">{editAddr ? 'Save Changes' : 'Add Address'}</Button>
           </div>
         </div>
       </Modal>

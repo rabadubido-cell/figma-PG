@@ -110,8 +110,8 @@ export default function AdminInventory() {
   const { headRef: mvHeadRef, bodyRef: mvBodyRef, headH: mvHead, rowH: mvRow } = useTableMetrics(movements.length);
   const mvWindow = mvHead + mvRow * MOVEMENT_WINDOW;
 
-  const loadInventory = async (targetShowArchived?: boolean) => {
-    setLoading(true);
+  const loadInventory = async (targetShowArchived?: boolean, silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
     const { data, error: fetchError } = await supabase
       .from('products')
@@ -216,6 +216,16 @@ export default function AdminInventory() {
   };
 
   useEffect(() => { void loadInventory(); void loadMovements(); }, []);
+
+  useEffect(() => {
+    const refresh = () => { void loadInventory(undefined, true); void loadMovements(); };
+    const channel = supabase
+      .channel('admin-inventory-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'inventory' }, refresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'inventory_movements' }, refresh)
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, []);
 
   // Deep link from the Dashboard expiry table: preselect the matching filter.
   useEffect(() => {

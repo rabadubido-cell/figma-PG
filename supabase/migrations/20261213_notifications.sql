@@ -28,7 +28,9 @@ drop policy if exists notifications_update_own on public.notifications;
 create policy notifications_update_own on public.notifications
   for update to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
--- Stream new rows to subscribed clients.
+-- Stream new rows to subscribed clients. Wrapped so a missing publication
+-- never aborts the rest of the migration (triggers still get created; rows
+-- are still stored and shown on next load without realtime).
 do $$
 begin
   if not exists (
@@ -37,6 +39,8 @@ begin
   ) then
     alter publication supabase_realtime add table public.notifications;
   end if;
+exception when others then
+  raise notice 'Could not add notifications to supabase_realtime: %', sqlerrm;
 end $$;
 
 -- Fan a notification out to every active admin/staff account (any non-customer).

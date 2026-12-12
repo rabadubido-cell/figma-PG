@@ -39,9 +39,8 @@ export default function AdminOrders() {
   const [detail, setDetail] = useState<any>(null);
   const [updatingStatus, setUpdatingStatus] = useState<string | null>(null);
 
-  const loadOrders = async () => {
-    setLoading(true);
-    setError('');
+  const loadOrders = async (silent = false) => {
+    if (!silent) { setLoading(true); setError(''); }
     try {
       const { data, error } = await supabase
         .from('orders')
@@ -53,14 +52,24 @@ export default function AdminOrders() {
         total: Number(o.total_amount || 0),
       })));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Unable to load orders.');
-      addToast('error', cause instanceof Error ? cause.message : 'Unable to load orders.');
+      if (!silent) {
+        setError(cause instanceof Error ? cause.message : 'Unable to load orders.');
+        addToast('error', cause instanceof Error ? cause.message : 'Unable to load orders.');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => { void loadOrders(); }, []);
+
+  useEffect(() => {
+    const channel = supabase
+      .channel('admin-orders-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => { void loadOrders(true); })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, []);
 
   const filteredOrders = statusFilter === 'All'
     ? orders
