@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Package, Warehouse, Truck, ShoppingCart, Users,
@@ -8,6 +8,8 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { ThemeToggle } from './ThemeToggle';
 import { hasModulePermission, type AdminModule } from '../lib/permissions';
+import { fetchNotifications, markNotificationRead, markAllNotificationsRead, type AppNotification } from '../lib/adminData';
+import { supabase } from '../lib/supabase';
 
 interface NavItem { label: string; icon: React.ReactNode; href: string; module: AdminModule; }
 
@@ -48,11 +50,58 @@ export default function AdminSidebar({ children }: { children: React.ReactNode }
   };
   const visibleNavItems = navItems.filter(item => hasModulePermission(user, item.module));
 
-  const notifs = [
-    { text: 'Low stock: Classic Cleanser (8 units)', time: '15 min ago', dot: 'bg-amber-400' },
-    { text: 'New order #PGB-2026-08842', time: '2 min ago', dot: 'bg-blue-400' },
-    { text: 'Recommendation refresh complete — 94.2% match rate', time: '3 hr ago', dot: 'bg-[var(--primary)]' },
-  ];
+  const [notifs, setNotifs] = useState<AppNotification[]>([]);
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    void fetchNotifications().then(rows => { if (active) setNotifs(rows); }).catch(() => undefined);
+    const channel = supabase
+      .channel('admin-notifications:' + user.id)
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` },
+        (payload) => setNotifs(prev => [payload.new as AppNotification, ...prev].slice(0, 50)),
+      )
+      .subscribe();
+    return () => { active = false; void supabase.removeChannel(channel); };
+  }, [user?.id]);
+
+  const unreadCount = notifs.filter(n => !n.read).length;
+
+  const markAllRead = () => {
+    setNotifs(prev => prev.map(n => ({ ...n, read: true })));
+    void markAllNotificationsRead().catch(() => undefined);
+  };
+
+  const openNotification = (n: AppNotification) => {
+    if (!n.read) {
+      setNotifs(prev => prev.map(x => (x.notification_id === n.notification_id ? { ...x, read: true } : x)));
+      void markNotificationRead(n.notification_id).catch(() => undefined);
+    }
+    setNotifOpen(false);
+    if (n.type === 'stock_movement') navigate('/admin/inventory');
+    else if (n.type.startsWith('purchase_order')) navigate('/admin/purchases');
+    else navigate('/admin/orders');
+  };
+
+  const notifDot = (type: string) => {
+    if (type === 'new_order') return 'bg-blue-400';
+    if (type === 'stock_movement') return 'bg-amber-400';
+    if (type.startsWith('purchase_order')) return 'bg-emerald-400';
+    return 'bg-[var(--primary)]';
+  };
+
+  const timeAgo = (iso: string) => {
+    const diff = Date.now() - new Date(iso).getTime();
+    const m = Math.floor(diff / 60000);
+    if (m < 1) return 'just now';
+    if (m < 60) return `${m} min ago`;
+    const h = Math.floor(m / 60);
+    if (h < 24) return `${h} hr ago`;
+    const d = Math.floor(h / 24);
+    return `${d} day${d === 1 ? '' : 's'} ago`;
+  };
 
   const SidebarContent = () => (
     <div className="flex flex-col h-full">
@@ -140,7 +189,11 @@ export default function AdminSidebar({ children }: { children: React.ReactNode }
             <div className="relative">
               <button onClick={() => setNotifOpen(o => !o)} className="relative w-8 h-8 flex items-center justify-center rounded-[var(--radius)] hover:bg-[var(--secondary)] text-[var(--muted-foreground)] transition-colors">
                 <Bell size={16} />
-                <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[var(--primary)]" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[var(--primary)] text-white text-[10px] font-semibold flex items-center justify-center">
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </span>
+                )}
               </button>
               {notifOpen && (
                 <>
@@ -148,17 +201,26 @@ export default function AdminSidebar({ children }: { children: React.ReactNode }
                   <div className="absolute right-0 top-10 z-40 w-72 bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] shadow-xl overflow-hidden">
                     <div className="px-4 py-3 border-b border-[var(--border)] flex items-center justify-between">
                       <span className="font-semibold text-sm">Notifications</span>
-                      <span className="text-xs text-[var(--primary)] cursor-pointer">Mark all read</span>
+                      <button onClick={markAllRead} disabled={unreadCount === 0} className="text-xs text-[var(--primary)] font-medium hover:underline disabled:opacity-40 disabled:no-underline">Mark all read</button>
                     </div>
-                    {notifs.map((n, i) => (
-                      <div key={i} className="flex items-start gap-3 px-4 py-3 border-b border-[var(--border)] last:border-0 hover:bg-[var(--secondary)] transition-colors cursor-pointer">
-                        <span className={`w-2 h-2 rounded-full mt-1.5 flex-shrink-0 ${n.dot}`} />
-                        <div className="flex-1 min-w-0">
-                          <p className="text-xs text-[var(--foreground)] leading-snug">{n.text}</p>
-                          <p className="text-[10px] text-[var(--muted-foreground)] mt-0.5">{n.time}</p>
-                        </div>
-                      </div>
-                    ))}
+                    <div className="max-h-80 overflow-y-auto">
+                      {notifs.length === 0 ? (
+                        <p className="px-4 py-6 text-center text-xs text-[var(--muted-foreground)]">No notifications yet.</p>
+                      ) : notifs.map(n => (
+                        <button
+                          key={n.notification_id}
+                          onClick={() => openNotification(n)}
+                          className={`w-full flex items-start gap-3 px-4 py-3 border-b border-[var(--border)] last:border-0 hover:bg-[var(--secondary)] transition-colors text-left ${n.read ? '' : 'bg-[var(--secondary)]/40'}`}
+                        >
+                          <span className={`w-2 h-2 rounded-full mt-1.5 flex-shrink-0 ${notifDot(n.type)}`} />
+                          <div className="flex-1 min-w-0">
+                            <p className={`text-xs leading-snug ${n.read ? 'text-[var(--muted-foreground)]' : 'font-medium text-[var(--foreground)]'}`}>{n.title}</p>
+                            <p className="text-[11px] text-[var(--muted-foreground)] leading-snug mt-0.5">{n.message}</p>
+                            <p className="text-[10px] text-[var(--muted-foreground)] mt-0.5">{timeAgo(n.created_at)}</p>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </>
               )}

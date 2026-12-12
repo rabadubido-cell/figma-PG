@@ -598,6 +598,38 @@ export async function updateUserCredentials(userId: string, updates: { email?: s
   return data;
 }
 
+export type AppNotification = {
+  notification_id: string;
+  user_id: string;
+  type: string;
+  title: string;
+  message: string;
+  data: Record<string, unknown> | null;
+  read: boolean;
+  created_at: string;
+};
+
+/** Notifications for the signed-in user (RLS restricts this to their own rows). */
+export async function fetchNotifications(): Promise<AppNotification[]> {
+  const { data, error } = await supabase
+    .from('notifications')
+    .select('notification_id, user_id, type, title, message, data, read, created_at')
+    .order('created_at', { ascending: false })
+    .limit(50);
+  if (error) throw error;
+  return (data || []) as AppNotification[];
+}
+
+export async function markNotificationRead(notificationId: string) {
+  const { error } = await supabase.from('notifications').update({ read: true }).eq('notification_id', notificationId);
+  if (error) throw error;
+}
+
+export async function markAllNotificationsRead() {
+  const { error } = await supabase.from('notifications').update({ read: true }).eq('read', false);
+  if (error) throw error;
+}
+
 export async function fetchCustomerInsights() {
   const [interactionsResult, profilesResult, cartResult, wishlistResult, ordersResult, salesResult] = await Promise.all([
     supabase.from('customer_product_interactions').select('product_id, interaction_type, recommendation_id, products(name, tags, categories(name))'),
