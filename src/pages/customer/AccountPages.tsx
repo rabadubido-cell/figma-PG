@@ -473,15 +473,58 @@ function ProfileSection({ user, updateUser, addToast }: any) {
 // ─── Orders Section ───────────────────────────────────────────────────────────
 function OrdersSection({ addToast }: { addToast: (t: any, m: string) => void }) {
   const [tracking, setTracking] = useState<string | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [detail, setDetail] = useState<any>(null);
+  const [cancelling, setCancelling] = useState(false);
   const { user } = useAuth();
   const [orders, setOrders] = useState<any[]>([]);
-  useEffect(() => {
+
+  const loadOrders = async () => {
     if (!user) return;
-    void supabase.from('orders').select('id:order_id, created_at, status, total_amount, order_items(quantity, price_at_purchase, product_variants(products(name, image)))').eq('user_id', user.id).order('created_at', { ascending: false }).then(({ data }) => {
-      setOrders((data || []).map((order: any) => ({ id: order.id, date: new Date(order.created_at).toLocaleDateString(), status: order.status, total: Number(order.total_amount), items: (order.order_items || []).map((item: any) => ({ name: item.product_variants?.products?.name || 'Product', qty: item.quantity, price: Number(item.price_at_purchase), image: item.product_variants?.products?.image || '' })) })));
-    });
-  }, [user?.id]);
+    const { data } = await supabase.from('orders').select('id:order_id, created_at, status, total_amount, shipping_address, shipping_city, shipping_zip, shipping_country, shipping_name, shipping_phone, payment_method, payment_status, order_items(quantity, price_at_purchase, product_variants(products(name, image)))').eq('user_id', user.id).order('created_at', { ascending: false });
+    setOrders((data || []).map((order: any) => ({
+      id: order.id,
+      date: new Date(order.created_at).toLocaleDateString(),
+      status: order.status,
+      total: Number(order.total_amount),
+      shipping_address: order.shipping_address || '',
+      shipping_city: order.shipping_city || '',
+      shipping_zip: order.shipping_zip || '',
+      shipping_country: order.shipping_country || '',
+      shipping_name: order.shipping_name || '',
+      shipping_phone: order.shipping_phone || '',
+      payment_method: order.payment_method || '',
+      payment_status: order.payment_status || '',
+      items: (order.order_items || []).map((item: any) => ({ name: item.product_variants?.products?.name || 'Product', qty: item.quantity, price: Number(item.price_at_purchase), image: item.product_variants?.products?.image || '' })),
+    })));
+  };
+
+  useEffect(() => { void loadOrders(); }, [user?.id]);
+
   const trackingSteps = ['Order Placed', 'Processing', 'Shipped', 'Out for Delivery', 'Delivered'];
+  const statusStepIndex: Record<string, number> = { Pending: 0, Processing: 1, Shipped: 2, 'Out for Delivery': 3, Delivered: 4, Cancelled: 0 };
+  const isCancellable = (status: string) => status === 'Pending' || status === 'Processing';
+  const paymentLabel = (m: string) => m === 'card' ? 'Card payment' : m === 'cash_on_delivery' ? 'Cash on delivery' : (m || '—');
+
+  const openDetail = (order: any) => { setDetail(order); setModalOpen(true); };
+  const closeDetail = () => { setModalOpen(false); setDetail(null); };
+
+  const cancelOrder = async () => {
+    if (!detail || !user || !isCancellable(detail.status)) return;
+    if (!window.confirm(`Cancel order ${detail.id}? The items will be returned to stock.`)) return;
+    setCancelling(true);
+    try {
+      const { error } = await supabase.rpc('cancel_order', { p_order_id: detail.id, p_user_id: user.id });
+      if (error) throw error;
+      addToast('success', 'Order cancelled and items restocked.');
+      closeDetail();
+      await loadOrders();
+    } catch (cause) {
+      addToast('error', cause instanceof Error ? cause.message : 'Unable to cancel order.');
+    } finally {
+      setCancelling(false);
+    }
+  };
 
   return (
     <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-6">
@@ -489,14 +532,14 @@ function OrdersSection({ addToast }: { addToast: (t: any, m: string) => void }) 
       {orders.length === 0 && <p className="text-sm text-[var(--muted-foreground)]">No orders yet.</p>}
       <div className="flex flex-col gap-4">
         {orders.map(order => (
-          <div key={order.id} className="border border-[var(--border)] rounded-[var(--radius-lg)] overflow-hidden">
+          <div key={order.id} onClick={() => openDetail(order)} className="border border-[var(--border)] rounded-[var(--radius-lg)] overflow-hidden cursor-pointer transition-shadow hover:shadow-md">
             <div className="flex items-center justify-between px-4 py-3 bg-[var(--secondary)]">
               <div>
                 <div className="text-sm font-semibold">{order.id}</div>
                 <div className="text-xs text-[var(--muted-foreground)]">{order.date}</div>
               </div>
               <div className="flex items-center gap-3">
-                <Badge variant={order.status === 'Delivered' ? 'success' : order.status === 'In Transit' ? 'info' : 'warning'}>{order.status}</Badge>
+                <Badge variant={order.status === 'Delivered' ? 'success' : order.status === 'Cancelled' ? 'danger' : (order.status === 'Shipped' || order.status === 'Out for Delivery') ? 'info' : 'warning'}>{order.status}</Badge>
                 <span className="font-bold text-sm">₱{order.total.toFixed(2)}</span>
               </div>
             </div>
@@ -508,32 +551,87 @@ function OrdersSection({ addToast }: { addToast: (t: any, m: string) => void }) 
               </div>
             ))}
             <div className="flex gap-2 px-4 py-3 border-t border-[var(--border)]">
-              <Button size="sm" variant="outline" onClick={() => setTracking(tracking === order.id ? null : order.id)}>
+              <Button size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); setTracking(tracking === order.id ? null : order.id); }}>
                 {tracking === order.id ? 'Hide' : 'Track'} Order
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => addToast('success', 'Items added to cart!')}>Reorder</Button>
+              <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); addToast('success', 'Items added to cart!'); }}>Reorder</Button>
             </div>
             {tracking === order.id && (
               <div className="px-4 pb-4">
                 <div className="flex items-center">
                   {trackingSteps.map((step, i) => {
-                    const done = order.status === 'Delivered' ? i <= 4 : i <= 2;
+                    const currentStep = statusStepIndex[order.status] ?? 0;
+                    const done = i <= currentStep;
                     return (
                       <div key={step} className="flex items-center flex-1 last:flex-none">
                         <div className="flex flex-col items-center gap-1">
                           <div className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold ${done ? 'bg-[var(--primary)] text-white' : 'bg-[var(--muted)] text-[var(--muted-foreground)]'}`}>{done ? <Check size={11} /> : i + 1}</div>
                           <span className="text-[9px] text-center text-[var(--muted-foreground)] leading-tight w-14">{step}</span>
                         </div>
-                        {i < trackingSteps.length - 1 && <div className={`flex-1 h-0.5 mb-5 ${done && i < (order.status === 'Delivered' ? 4 : 2) ? 'bg-[var(--primary)]' : 'bg-[var(--muted)]'}`} />}
+                        {i < trackingSteps.length - 1 && <div className={`flex-1 h-0.5 mb-5 ${done && i < currentStep ? 'bg-[var(--primary)]' : 'bg-[var(--muted)]'}`} />}
                       </div>
                     );
                   })}
                 </div>
+                {order.status === 'Cancelled' && <p className="mt-2 text-xs font-medium text-[var(--danger-fg)]">This order was cancelled.</p>}
               </div>
             )}
           </div>
         ))}
       </div>
+
+      <Modal open={modalOpen} onClose={closeDetail} title={detail ? `Order ${detail.id}` : 'Order'} size="lg">
+        {detail && (
+          <div className="flex flex-col gap-5">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="text-xs text-[var(--muted-foreground)]">{detail.date}</div>
+                <Badge variant={detail.status === 'Delivered' ? 'success' : detail.status === 'Cancelled' ? 'danger' : (detail.status === 'Shipped' || detail.status === 'Out for Delivery') ? 'info' : 'warning'}>{detail.status}</Badge>
+              </div>
+              <span className="font-bold">₱{detail.total.toFixed(2)}</span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="border border-[var(--border)] rounded-[var(--radius-lg)] p-4">
+                <div className="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)] mb-2">Shipping Address</div>
+                <div className="text-sm font-medium">{detail.shipping_name || '—'}</div>
+                <div className="text-sm text-[var(--muted-foreground)]">{detail.shipping_address}</div>
+                <div className="text-sm text-[var(--muted-foreground)]">{[detail.shipping_city, detail.shipping_zip, detail.shipping_country].filter(Boolean).join(', ')}</div>
+                {detail.shipping_phone && <div className="text-sm text-[var(--muted-foreground)] mt-1">{detail.shipping_phone}</div>}
+              </div>
+              <div className="border border-[var(--border)] rounded-[var(--radius-lg)] p-4">
+                <div className="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)] mb-2">Payment</div>
+                <div className="text-sm font-medium">{paymentLabel(detail.payment_method)}</div>
+                <div className="text-sm text-[var(--muted-foreground)]">Status: {detail.payment_status || '—'}</div>
+              </div>
+            </div>
+
+            <div>
+              <div className="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)] mb-2">Items</div>
+              <div className="flex flex-col divide-y divide-[var(--border)] border-y border-[var(--border)]">
+                {detail.items.map((item: any, i: number) => (
+                  <div key={i} className="flex items-center gap-3 py-3">
+                    <img src={safeImage(item.image, item.name)} alt="" className="w-12 h-12 object-cover rounded-[var(--radius)] bg-[var(--secondary)] flex-shrink-0" />
+                    <div className="flex-1"><div className="text-sm font-medium">{item.name}</div><div className="text-xs text-[var(--muted-foreground)]">Qty: {item.qty}</div></div>
+                    <span className="text-sm font-semibold">₱{item.price.toFixed(2)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              {isCancellable(detail.status) ? (
+                <>
+                  <Button size="sm" variant="outline" onClick={cancelOrder} loading={cancelling} className="text-[var(--danger-fg)] border-[var(--danger-fg)] hover:bg-[var(--danger-bg)]">Cancel Order</Button>
+                  <span className="text-xs text-[var(--muted-foreground)]">You can cancel while the order is Pending or Processing.</span>
+                </>
+              ) : (
+                <span className="text-xs text-[var(--muted-foreground)]">This order can no longer be cancelled (status: {detail.status}).</span>
+              )}
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }
