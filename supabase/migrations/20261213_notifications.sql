@@ -104,6 +104,19 @@ begin
         jsonb_build_object('order_id', new.order_id, 'order_no', new.order_no)
       );
     end if;
+
+    -- Also alert admins/staff whenever an order status changes (cancel, ship, etc.).
+    perform public.notify_staff(
+      'order_status_updated',
+      'Order #' || v_no || ' status changed',
+      'Order #' || v_no || ' status is now ' || coalesce(new.status, '(unknown)') || '.',
+      jsonb_build_object(
+        'order_id', new.order_id,
+        'order_no', new.order_no,
+        'status', new.status,
+        'previous_status', old.status
+      )
+    );
   end if;
   return new;
 end $$;
