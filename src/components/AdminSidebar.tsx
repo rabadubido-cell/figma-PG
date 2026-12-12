@@ -55,7 +55,9 @@ export default function AdminSidebar({ children }: { children: React.ReactNode }
   useEffect(() => {
     if (!user) return;
     let active = true;
-    void fetchNotifications().then(rows => { if (active) setNotifs(rows); }).catch(() => undefined);
+    void fetchNotifications()
+      .then(rows => { console.debug('[notifications] admin fetched', rows.length, 'for', user.id); if (active) setNotifs(rows); })
+      .catch(err => console.error('[notifications] admin fetch failed:', err));
     const channel = supabase
       .channel('admin-notifications:' + user.id)
       .on(
@@ -63,7 +65,7 @@ export default function AdminSidebar({ children }: { children: React.ReactNode }
         { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` },
         (payload) => setNotifs(prev => [payload.new as AppNotification, ...prev].slice(0, 50)),
       )
-      .subscribe();
+      .subscribe((status) => { console.debug('[notifications] admin realtime', status); });
     return () => { active = false; void supabase.removeChannel(channel); };
   }, [user?.id]);
 

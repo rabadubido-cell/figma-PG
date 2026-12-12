@@ -37,7 +37,9 @@ export default function CustomerNav() {
   useEffect(() => {
     if (!user) { setNotifs([]); return; }
     let active = true;
-    void fetchNotifications().then(rows => { if (active) setNotifs(rows); }).catch(() => undefined);
+    void fetchNotifications()
+      .then(rows => { console.debug('[notifications] customer fetched', rows.length, 'for', user.id); if (active) setNotifs(rows); })
+      .catch(err => console.error('[notifications] customer fetch failed:', err));
     const channel = supabase
       .channel('customer-notifications:' + user.id)
       .on(
@@ -45,7 +47,7 @@ export default function CustomerNav() {
         { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` },
         (payload) => setNotifs(prev => [payload.new as AppNotification, ...prev].slice(0, 50)),
       )
-      .subscribe();
+      .subscribe((status) => { console.debug('[notifications] customer realtime', status); });
     return () => { active = false; void supabase.removeChannel(channel); };
   }, [user?.id]);
 
