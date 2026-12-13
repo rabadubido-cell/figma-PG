@@ -153,16 +153,11 @@ export function AdminSuppliers() {
 
   const permanentlyDeleteSupplier = async () => {
     if (!permanentDeleteSupplierId) return;
-    const supplier = supplierList.find(row => row.id === permanentDeleteSupplierId);
-    if (supplier?.purchaseOrders?.length) {
-      addToast('error', 'Suppliers with purchase-order history cannot be permanently deleted.');
-      setPermanentDeleteSupplierId(null);
-      return;
-    }
     try {
       // Deleting a supplier cascades its own catalogue (brands → products →
-      // variants), but must never touch existing orders. So first refuse if any
-      // of its products were ordered.
+      // variants) plus its purchase-order records, but must never touch
+      // existing customer orders. So first refuse if any product was ordered.
+      await supabase.from('purchase_orders').delete().eq('supplier_id', permanentDeleteSupplierId);
       const { data: brands } = await supabase.from('brands').select('brand_id').eq('supplier_id', permanentDeleteSupplierId);
       const brandIds = ((brands || []) as { brand_id: string }[]).map(b => b.brand_id);
       const productIds: string[] = [];
@@ -285,7 +280,7 @@ export function AdminSuppliers() {
                   {showArchived ? (
                     <>
                       <button title="Restore supplier" aria-label={`Restore ${row.name}`} onClick={() => void restoreSupplier(row)} className="p-1.5 hover:bg-[var(--success-bg)]/20 rounded text-[var(--muted-foreground)] hover:text-[var(--success-fg)] transition-colors"><RotateCcw size={14} /></button>
-                      <button title={row.purchaseOrders?.length ? 'Cannot delete supplier with purchase-order history' : 'Delete permanently'} aria-label={`Delete ${row.name} permanently`} disabled={Boolean(row.purchaseOrders?.length)} onClick={() => setPermanentDeleteSupplierId(row.id)} className="p-1.5 hover:bg-[var(--danger-bg)]/20 rounded text-[var(--muted-foreground)] hover:text-[var(--danger-fg)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"><Trash2 size={14} /></button>
+                      <button title="Delete permanently" aria-label={`Delete ${row.name} permanently`} onClick={() => setPermanentDeleteSupplierId(row.id)} className="p-1.5 hover:bg-[var(--danger-bg)]/20 rounded text-[var(--muted-foreground)] hover:text-[var(--danger-fg)] transition-colors"><Trash2 size={14} /></button>
                     </>
                   ) : (
                     <>
@@ -350,7 +345,7 @@ export function AdminSuppliers() {
         </div>
       </Modal>
       <Modal open={!!permanentDeleteSupplierId} onClose={() => setPermanentDeleteSupplierId(null)} title="Delete Supplier Permanently" size="sm">
-        <p className="text-sm text-[var(--muted-foreground)] mb-6">This permanently deletes the supplier and cannot be undone. Suppliers with purchase-order history cannot be deleted.</p>
+        <p className="text-sm text-[var(--muted-foreground)] mb-6">This permanently deletes the supplier, its brands, products, and purchase-order records, and cannot be undone. Existing customer orders are not affected.</p>
         <div className="flex gap-3">
           <Button variant="outline" onClick={() => setPermanentDeleteSupplierId(null)} className="flex-1">Cancel</Button>
           <Button variant="danger" onClick={() => void permanentlyDeleteSupplier()} className="flex-1">Delete Permanently</Button>
