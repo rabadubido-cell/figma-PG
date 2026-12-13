@@ -631,15 +631,13 @@ export async function markAllNotificationsRead() {
 }
 
 export async function fetchCustomerInsights() {
-  const [interactionsResult, profilesResult, cartResult, wishlistResult, ordersResult, salesResult] = await Promise.all([
+  const [interactionsResult, profilesResult, ordersResult, salesResult] = await Promise.all([
     supabase.from('customer_product_interactions').select('product_id, interaction_type, recommendation_id, products(name, tags, categories(name))'),
     supabase.from('profiles').select('skin_profile').eq('role', 'customer'),
-    supabase.from('cart_items').select('product_id'),
-    supabase.from('wishlist_items').select('product_id'),
     supabase.from('orders').select('status, order_items(quantity, product_variants(product_id, products(name, tags, categories(name))))'),
     fetchProductSales(),
   ]);
-  const queryError = interactionsResult.error || profilesResult.error || cartResult.error || wishlistResult.error || ordersResult.error;
+  const queryError = interactionsResult.error || profilesResult.error || ordersResult.error;
   if (queryError) throw queryError;
 
   const productCounts = new Map<string, { product: string; interactions: number; views: number; cart: number; wishlist: number; purchases: number }>();
@@ -658,6 +656,8 @@ export async function fetchCustomerInsights() {
     if (normalizedKey) map.set(normalizedKey, (map.get(normalizedKey) || 0) + amount);
   };
 
+  // Interaction columns come straight from customer_product_interactions so the
+  // admin figures match a raw GROUP BY interaction_type query.
   for (const row of interactionsResult.data || []) {
     const product = (row as any).products;
     const counts = ensureProduct(row.product_id, product?.name || 'Product');
@@ -667,17 +667,13 @@ export async function fetchCustomerInsights() {
     if (row.interaction_type === 'wishlist') counts.wishlist += 1;
     if (row.interaction_type === 'purchase') counts.purchases += 1;
   }
-  for (const row of cartResult.data || []) { const counts = ensureProduct(row.product_id); counts.cart += 1; counts.interactions += 1; }
-  for (const row of wishlistResult.data || []) { const counts = ensureProduct(row.product_id); counts.wishlist += 1; counts.interactions += 1; }
+  // Preference charts use what customers actually bought (order quantities).
   for (const order of ordersResult.data || []) {
     if (order.status === 'Cancelled') continue;
     for (const item of (order as any).order_items || []) {
-      const variant = item.product_variants;
-      const productId = variant?.product_id;
-      const quantity = Number(item.quantity || 1);
-      if (productId) { const counts = ensureProduct(productId, variant?.products?.name || 'Product'); counts.purchases += quantity; counts.interactions += quantity; }
-      const product = variant?.products;
+      const product = item.product_variants?.products;
       if (!product) continue;
+      const quantity = Number(item.quantity || 1);
       increment(boughtCategories, product?.categories?.name || 'Uncategorized', quantity);
       for (const tag of product?.tags || []) increment(boughtCharacteristics, tag, quantity);
     }

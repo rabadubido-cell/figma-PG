@@ -115,7 +115,7 @@ create table if not exists public.orders (
   subtotal numeric not null default 0,
   shipping_fee numeric not null default 0,
   tax numeric not null default 0,
-  status text not null default 'Pending' check (status in ('Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled')),
+  status text not null default 'Pending' check (status in ('Pending', 'Processing', 'Shipped', 'Out for Delivery', 'Delivered', 'Cancelled')),
   payment_status text not null default 'Unpaid' check (payment_status in ('Unpaid', 'Paid', 'Refunded')),
   stripe_payment_intent_id text,
   payment_method text not null default 'card',

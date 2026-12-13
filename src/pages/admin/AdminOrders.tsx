@@ -24,6 +24,7 @@ const STATUS_FILTERS: { label: string; value: string }[] = [
   { label: 'Pending', value: 'Pending' },
   { label: 'Processing', value: 'Processing' },
   { label: 'Shipped', value: 'Shipped' },
+  { label: 'Out for Delivery', value: 'Out for Delivery' },
   { label: 'Delivered', value: 'Delivered' },
   { label: 'Cancelled', value: 'Cancelled' },
 ];
@@ -36,7 +37,7 @@ export default function AdminOrders() {
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'All' | 'Pending' | 'Processing' | 'Shipped' | 'Delivered' | 'Cancelled'>('All');
+  const [statusFilter, setStatusFilter] = useState<'All' | 'Pending' | 'Processing' | 'Shipped' | 'Out for Delivery' | 'Delivered' | 'Cancelled'>('All');
   const [detail, setDetail] = useState<any>(null);
   const [updatingStatus, setUpdatingStatus] = useState<string | null>(null);
 
@@ -45,7 +46,7 @@ export default function AdminOrders() {
     try {
       const { data, error } = await supabase
         .from('orders')
-        .select('order_id, user_id, total_amount, subtotal, shipping_fee, tax, status, payment_method, payment_status, shipping_name, shipping_email, shipping_phone, shipping_address, shipping_city, shipping_zip, shipping_country, created_at, order_items(order_item_id, quantity, price_at_purchase, product_variants(id:variant_id, size, products(id:product_id, name, image, brands(name))))')
+        .select('order_id, order_no, user_id, total_amount, subtotal, shipping_fee, tax, status, payment_method, payment_status, shipping_name, shipping_email, shipping_phone, shipping_address, shipping_city, shipping_zip, shipping_country, created_at, order_items(order_item_id, quantity, price_at_purchase, product_variants(id:variant_id, size, products(id:product_id, name, image, brands(name))))')
         .order('created_at', { ascending: false });
       if (error) throw error;
       setOrders((data || []).map((o: any) => ({
@@ -78,13 +79,13 @@ export default function AdminOrders() {
 
   const canManage = user && hasModulePermission(user, 'orders', 'manage');
 
-  const updateOrderStatus = async (orderId: string, nextStatus: string) => {
+  const updateOrderStatus = async (orderId: string, nextStatus: string, orderNo?: string) => {
     if (!user) return;
     setUpdatingStatus(orderId);
     try {
       const { error: updateError } = await supabase.rpc('update_order_status', { p_order_id: orderId, p_status: nextStatus });
       if (updateError) throw updateError;
-      addToast('success', `Order ${orderId} updated to ${nextStatus}.`);
+      addToast('success', `Order ${orderNo || orderId} updated to ${nextStatus}.`);
       setDetail(null);
       await loadOrders();
     } catch (cause) {
@@ -159,7 +160,7 @@ export default function AdminOrders() {
               data={filteredOrders as any}
               onRowClick={viewDetail}
               columns={[
-                { key: 'order_id', label: 'Order #', render: (row: any) => <span className="font-mono text-sm">{row.order_id}</span> },
+                { key: 'order_id', label: 'Order #', render: (row: any) => <span className="font-mono text-sm">{row.order_no || row.order_id}</span> },
                 { key: 'shipping_name', label: 'Customer', render: (row: any) => <span className="text-sm">{row.shipping_name || '—'}</span> },
                 { key: 'shipping_city', label: 'City', render: (row: any) => <span className="text-sm text-[var(--muted-foreground)]">{row.shipping_city || '—'}</span> },
                 { key: 'created_at', label: 'Date', render: (row: any) => <span className="text-sm text-[var(--muted-foreground)]">{new Date(row.created_at).toLocaleDateString('en-PH')}</span> },
@@ -170,7 +171,7 @@ export default function AdminOrders() {
                     {canManage && (
                       <select
                         value={row.status}
-                        onChange={(e) => void updateOrderStatus(row.order_id, e.target.value)}
+                        onChange={(e) => void updateOrderStatus(row.order_id, e.target.value, row.order_no)}
                         disabled={updatingStatus === row.order_id}
                         className="text-xs border border-[var(--border)] rounded-[var(--radius)] px-2 py-1 bg-[var(--card)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
                       >
@@ -182,7 +183,7 @@ export default function AdminOrders() {
                   </div>
                 )},
                 { key: 'view', label: '', sortable: false, render: (row: any) => (
-                  <button onClick={(e) => { e.stopPropagation(); viewDetail(row); }} className="p-1.5 hover:bg-[var(--secondary)] rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors" aria-label={`View order ${row.order_id}`}>
+                  <button onClick={(e) => { e.stopPropagation(); viewDetail(row); }} className="p-1.5 hover:bg-[var(--secondary)] rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors" aria-label={`View order ${row.order_no || row.order_id}`}>
                     <span className="sr-only">View order</span>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                   </button>
@@ -198,7 +199,7 @@ export default function AdminOrders() {
         <Modal
           open={!!detail}
           onClose={() => setDetail(null)}
-          title={`Order ${detail?.order_id}`}
+          title={`Order ${detail?.order_no || detail?.order_id || ''}`}
           size="xl"
         >
           {detail && (
@@ -209,7 +210,7 @@ export default function AdminOrders() {
                   <div className="space-y-2 text-sm">
                     <div className="flex justify-between border-b border-[var(--border)] py-2">
                       <span className="text-[var(--muted-foreground)]">Order #</span>
-                      <span className="font-mono font-semibold text-right break-all min-w-0">{detail.order_id}</span>
+                      <span className="font-mono font-semibold text-right break-all min-w-0">{detail.order_no || detail.order_id}</span>
                     </div>
                     <div className="flex justify-between border-b border-[var(--border)] py-2">
                       <span className="text-[var(--muted-foreground)]">Customer</span>
@@ -253,7 +254,7 @@ export default function AdminOrders() {
                       <label className="text-xs font-medium text-[var(--muted-foreground)] block mb-1">Update Status</label>
                       <select
                         value={detail.status}
-                        onChange={(e) => void updateOrderStatus(detail.order_id, e.target.value)}
+                        onChange={(e) => void updateOrderStatus(detail.order_id, e.target.value, detail.order_no)}
                         disabled={updatingStatus === detail.order_id}
                         className="w-full border border-[var(--border)] rounded-[var(--radius)] px-3 py-2 bg-[var(--card)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
                       >

@@ -481,9 +481,10 @@ function OrdersSection({ addToast }: { addToast: (t: any, m: string) => void }) 
 
   const loadOrders = async () => {
     if (!user) return;
-    const { data } = await supabase.from('orders').select('id:order_id, created_at, status, total_amount, shipping_address, shipping_city, shipping_zip, shipping_country, shipping_name, shipping_phone, payment_method, payment_status, order_items(quantity, price_at_purchase, product_variants(products(name, image)))').eq('user_id', user.id).order('created_at', { ascending: false });
+    const { data } = await supabase.from('orders').select('id:order_id, order_no, created_at, status, total_amount, shipping_address, shipping_city, shipping_zip, shipping_country, shipping_name, shipping_phone, payment_method, payment_status, order_items(quantity, price_at_purchase, product_variants(products(name, image)))').eq('user_id', user.id).order('created_at', { ascending: false });
     setOrders((data || []).map((order: any) => ({
       id: order.id,
+      orderNo: order.order_no || '',
       date: new Date(order.created_at).toLocaleDateString(),
       status: order.status,
       total: Number(order.total_amount),
@@ -520,7 +521,7 @@ function OrdersSection({ addToast }: { addToast: (t: any, m: string) => void }) 
 
   const cancelOrder = async () => {
     if (!detail || !user || !isCancellable(detail.status)) return;
-    if (!window.confirm(`Cancel order ${detail.id}? The items will be returned to stock.`)) return;
+    if (!window.confirm(`Cancel order ${detail.orderNo || detail.id}? The items will be returned to stock.`)) return;
     setCancelling(true);
     try {
       const { error } = await supabase.rpc('cancel_order', { p_order_id: detail.id, p_user_id: user.id });
@@ -544,7 +545,7 @@ function OrdersSection({ addToast }: { addToast: (t: any, m: string) => void }) 
           <div key={order.id} onClick={() => openDetail(order)} className="border border-[var(--border)] rounded-[var(--radius-lg)] overflow-hidden cursor-pointer transition-shadow hover:shadow-md">
             <div className="flex items-center justify-between px-4 py-3 bg-[var(--secondary)]">
               <div>
-                <div className="text-sm font-semibold">{order.id}</div>
+                <div className="text-sm font-semibold">{order.orderNo || order.id}</div>
                 <div className="text-xs text-[var(--muted-foreground)]">{order.date}</div>
               </div>
               <div className="flex items-center gap-3">
@@ -589,7 +590,7 @@ function OrdersSection({ addToast }: { addToast: (t: any, m: string) => void }) 
         ))}
       </div>
 
-      <Modal open={modalOpen} onClose={closeDetail} title={detail ? `Order ${detail.id}` : 'Order'} size="lg">
+      <Modal open={modalOpen} onClose={closeDetail} title={detail ? `Order ${detail.orderNo || detail.id}` : 'Order'} size="lg">
         {detail && (
           <div className="flex flex-col gap-5">
             <div className="flex items-center justify-between">
