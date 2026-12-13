@@ -110,11 +110,11 @@ export default function AdminDashboard() {
       : 'Inventory levels are currently above the low-stock threshold.',
   ];
   const kpis = [
-    { label: 'Total Sales', value: `₱${dashboard.totalSales.toLocaleString()}`, change: 0, icon: <TrendingUp size={18} />, color: 'emerald' },
-    { label: 'Customers', value: dashboard.customerCount.toLocaleString(), change: 0, icon: <Users size={18} />, color: 'blue' },
-    { label: 'Active Products', value: dashboard.productCount.toLocaleString(), change: 0, icon: <Package size={18} />, color: 'rose' },
-    { label: 'Inventory Units', value: dashboard.inventoryUnits.toLocaleString(), change: 0, icon: <Package size={18} />, color: 'blue' },
-    { label: 'Low Stock Alerts', value: String(dashboard.lowStock), change: 0, icon: <AlertTriangle size={18} />, color: 'amber' },
+    { label: 'Total Sales', value: `₱${dashboard.totalSales.toLocaleString()}`, change: 0, icon: <TrendingUp size={18} />, color: 'emerald', to: '/admin/sales' },
+    { label: 'Customers', value: dashboard.customerCount.toLocaleString(), change: 0, icon: <Users size={18} />, color: 'blue', to: '/admin/customers' },
+    { label: 'Active Products', value: dashboard.productCount.toLocaleString(), change: 0, icon: <Package size={18} />, color: 'rose', to: '/admin/products' },
+    { label: 'Inventory Units', value: dashboard.inventoryUnits.toLocaleString(), change: 0, icon: <Package size={18} />, color: 'blue', to: '/admin/inventory' },
+    { label: 'Low Stock Alerts', value: String(dashboard.lowStock), change: 0, icon: <AlertTriangle size={18} />, color: 'amber', to: '/admin/inventory?filter=low-stock' },
   ];
   return (
     <AdminSidebar>
@@ -134,19 +134,21 @@ export default function AdminDashboard() {
         {/* KPI Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
           {kpis.map(kpi => (
-            <Card key={kpi.label} className="p-5">
-              <div className="flex items-start justify-between">
-                <div className={`w-9 h-9 rounded-[var(--radius)] flex items-center justify-center ${colorMap[kpi.color]}`}>{kpi.icon}</div>
-                <div className={`flex items-center gap-0.5 text-xs font-medium ${kpi.change > 0 ? 'text-[var(--success-fg)]' : 'text-[var(--danger-fg)]'}`}>
-                  {kpi.change > 0 ? <ArrowUpRight size={12} /> : <TrendingDown size={12} />}
-                  {Math.abs(kpi.change)}%
+            <Link key={kpi.label} to={kpi.to} className="block text-inherit no-underline focus:outline-none focus:ring-2 focus:ring-[var(--ring)] rounded-[var(--radius-xl)]">
+              <Card className="p-5 h-full transition-colors hover:border-[var(--ring)]">
+                <div className="flex items-start justify-between">
+                  <div className={`w-9 h-9 rounded-[var(--radius)] flex items-center justify-center ${colorMap[kpi.color]}`}>{kpi.icon}</div>
+                  <div className={`flex items-center gap-0.5 text-xs font-medium ${kpi.change > 0 ? 'text-[var(--success-fg)]' : 'text-[var(--danger-fg)]'}`}>
+                    {kpi.change > 0 ? <ArrowUpRight size={12} /> : <TrendingDown size={12} />}
+                    {Math.abs(kpi.change)}%
+                  </div>
                 </div>
-              </div>
-              <div className="mt-3">
-                <div className="text-2xl font-bold text-[var(--foreground)]">{kpi.value}</div>
-                <div className="text-xs text-[var(--muted-foreground)] mt-0.5">{kpi.label}</div>
-              </div>
-            </Card>
+                <div className="mt-3">
+                  <div className="text-2xl font-bold text-[var(--foreground)]">{kpi.value}</div>
+                  <div className="text-xs text-[var(--muted-foreground)] mt-0.5">{kpi.label}</div>
+                </div>
+              </Card>
+            </Link>
           ))}
         </div>
 
