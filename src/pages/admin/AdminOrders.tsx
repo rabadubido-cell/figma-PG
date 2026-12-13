@@ -14,6 +14,7 @@ const statusVariants: Record<string, 'success' | 'warning' | 'info' | 'danger' |
   Pending: 'warning',
   Processing: 'info',
   Shipped: 'info',
+  'Out for Delivery': 'info',
   Delivered: 'success',
   Cancelled: 'danger',
 };
@@ -173,7 +174,7 @@ export default function AdminOrders() {
                         disabled={updatingStatus === row.order_id}
                         className="text-xs border border-[var(--border)] rounded-[var(--radius)] px-2 py-1 bg-[var(--card)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
                       >
-                        {['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled'].map((s) => (
+                        {['Pending', 'Processing', 'Shipped', 'Out for Delivery', 'Delivered', 'Cancelled'].map((s) => (
                           <option key={s} value={s}>{s}</option>
                         ))}
                       </select>
@@ -256,7 +257,7 @@ export default function AdminOrders() {
                         disabled={updatingStatus === detail.order_id}
                         className="w-full border border-[var(--border)] rounded-[var(--radius)] px-3 py-2 bg-[var(--card)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
                       >
-                        {['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled'].map((s) => (
+                        {['Pending', 'Processing', 'Shipped', 'Out for Delivery', 'Delivered', 'Cancelled'].map((s) => (
                           <option key={s} value={s}>{s}</option>
                         ))}
                       </select>
