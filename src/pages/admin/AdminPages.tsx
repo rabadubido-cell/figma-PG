@@ -159,14 +159,50 @@ export function AdminSuppliers() {
       setPermanentDeleteSupplierId(null);
       return;
     }
-    const { error } = await supabase.from('suppliers').delete().eq('supplier_id', permanentDeleteSupplierId);
-    if (error) {
-      addToast('error', error.message);
-      return;
+    try {
+      // Deleting a supplier cascades its own catalogue (brands → products →
+      // variants), but must never touch existing orders. So first refuse if any
+      // of its products were ordered.
+      const { data: brands } = await supabase.from('brands').select('brand_id').eq('supplier_id', permanentDeleteSupplierId);
+      const brandIds = ((brands || []) as { brand_id: string }[]).map(b => b.brand_id);
+      const productIds: string[] = [];
+      if (brandIds.length) {
+        const { data: products } = await supabase.from('products').select('product_id').in('brand_id', brandIds);
+        productIds.push(...((products || []) as { product_id: string }[]).map(p => p.product_id));
+      }
+      const variantIds: string[] = [];
+      if (productIds.length) {
+        const { data: variants } = await supabase.from('product_variants').select('variant_id').in('product_id', productIds);
+        variantIds.push(...((variants || []) as { variant_id: string }[]).map(v => v.variant_id));
+      }
+      if (variantIds.length) {
+        const { count } = await supabase.from('order_items').select('order_item_id', { count: 'exact', head: true }).in('variant_id', variantIds);
+        if (count && count > 0) {
+          addToast('error', 'Cannot delete — some of this supplier\'s products appear in existing orders.');
+          setPermanentDeleteSupplierId(null);
+          return;
+        }
+        await supabase.from('cart_items').delete().in('variant_id', variantIds);
+        await supabase.from('inventory_movements').delete().in('variant_id', variantIds);
+        await supabase.from('inventory').delete().in('variant_id', variantIds);
+      }
+      if (productIds.length) {
+        await supabase.from('wishlist_items').delete().in('product_id', productIds);
+        await supabase.from('product_reviews').delete().in('product_id', productIds);
+        await supabase.from('customer_product_interactions').delete().in('product_id', productIds);
+        await supabase.from('recommendations').delete().in('product_id', productIds);
+        await supabase.from('product_variants').delete().in('product_id', productIds);
+        await supabase.from('products').delete().in('product_id', productIds);
+      }
+      if (brandIds.length) await supabase.from('brands').delete().in('brand_id', brandIds);
+      const { error } = await supabase.from('suppliers').delete().eq('supplier_id', permanentDeleteSupplierId);
+      if (error) throw error;
+      setSupplierList(rows => rows.filter(row => row.id !== permanentDeleteSupplierId));
+      addToast('info', 'Supplier permanently deleted.');
+      setPermanentDeleteSupplierId(null);
+    } catch (error) {
+      addToast('error', error instanceof Error ? error.message : 'Unable to delete supplier.');
     }
-    setSupplierList(rows => rows.filter(row => row.id !== permanentDeleteSupplierId));
-    addToast('info', 'Supplier permanently deleted.');
-    setPermanentDeleteSupplierId(null);
   };
 
   if (view === 'profile' && selected) return (
@@ -347,6 +383,8 @@ export function AdminPurchases() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [poDetail, setPoDetail] = useState<any>(null);
+  const [poDetailLoading, setPoDetailLoading] = useState(false);
   const { toasts, add: addToast, remove } = useToast();
 
   const loadData = async (silent = false) => {
@@ -471,6 +509,24 @@ export function AdminPurchases() {
     }
   };
 
+  const viewPurchase = async (row: any) => {
+    if (!row?.purchaseOrderId) return;
+    setPoDetailLoading(true);
+    setPoDetail({ ...row, purchase_order_items: [] });
+    try {
+      const { data, error } = await supabase
+        .from('purchase_order_items')
+        .select('quantity, unit_cost, products(name), product_variants(size)')
+        .eq('purchase_order_id', row.purchaseOrderId);
+      if (error) throw error;
+      setPoDetail({ ...row, purchase_order_items: data || [] });
+    } catch (cause) {
+      addToast('error', cause instanceof Error ? cause.message : 'Unable to load purchase order.');
+    } finally {
+      setPoDetailLoading(false);
+    }
+  };
+
   return (
     <AdminSidebar>
       <ToastContainer toasts={toasts} onRemove={remove} />
@@ -485,6 +541,7 @@ export function AdminPurchases() {
           <DataTable
             data={purchaseList as any}
             emptyMessage={loading ? <LoadingState message="Hang tight, loading purchase orders…" /> : 'No purchase orders yet.'}
+            onRowClick={viewPurchase}
             columns={[
               { key: 'id', label: 'PO Number', render: (row: any) => <span className="font-mono text-sm">{row.id}</span> },
               { key: 'supplier', label: 'What was bought', render: (row: any) => <span className="text-sm text-[var(--foreground)]">{row.productSummary || row.supplier || '—'}</span> },
@@ -507,13 +564,51 @@ export function AdminPurchases() {
                 );
               }},
               { key: 'actions', label: '', sortable: false, render: (row: any) => (
-                row.status === 'Received' || row.status === 'Cancelled' ? null : (
-                  <Button size="sm" variant="outline" onClick={() => void markReceived(row)}>Mark Received</Button>
-                )
+                <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                  <button onClick={() => void viewPurchase(row)} className="p-1.5 hover:bg-[var(--secondary)] rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors" aria-label={`View ${row.id}`}><Eye size={14} /></button>
+                  {row.status === 'Received' || row.status === 'Cancelled' ? null : (
+                    <Button size="sm" variant="outline" onClick={() => void markReceived(row)}>Mark Received</Button>
+                  )}
+                </div>
               )},
             ]}
           />
         </div>
+        <Modal open={!!poDetail} onClose={() => setPoDetail(null)} title={poDetail ? `Purchase Order ${poDetail.id}` : 'Purchase Order'} size="lg">
+          {poDetail && (
+            <div className="flex flex-col gap-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                <div className="space-y-2">
+                  <div className="flex justify-between border-b border-[var(--border)] py-1"><span className="text-[var(--muted-foreground)]">Supplier</span><span className="font-medium">{poDetail.supplier}</span></div>
+                  <div className="flex justify-between border-b border-[var(--border)] py-1"><span className="text-[var(--muted-foreground)]">Created By</span><span>{poDetail.createdBy}</span></div>
+                  <div className="flex justify-between border-b border-[var(--border)] py-1"><span className="text-[var(--muted-foreground)]">Date</span><span>{poDetail.date}</span></div>
+                </div>
+                <div className="space-y-2">
+                  <div className="flex justify-between border-b border-[var(--border)] py-1"><span className="text-[var(--muted-foreground)]">Expected Delivery</span><span>{poDetail.expectedDelivery}</span></div>
+                  <div className="flex justify-between border-b border-[var(--border)] py-1"><span className="text-[var(--muted-foreground)]">Status</span><Badge variant={poDetail.status === 'Received' ? 'success' : poDetail.status === 'Shipped' ? 'info' : poDetail.status === 'Cancelled' ? 'danger' : 'warning'}>{poDetail.status}</Badge></div>
+                  <div className="flex justify-between border-b border-[var(--border)] py-1"><span className="text-[var(--muted-foreground)]">Total</span><span className="font-semibold">{poDetail.total}</span></div>
+                </div>
+              </div>
+              <div>
+                <div className="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)] mb-2">Items</div>
+                {poDetailLoading ? <LoadingState message="Loading items…" /> : (
+                  <div className="flex flex-col divide-y divide-[var(--border)] border-y border-[var(--border)]">
+                    {(poDetail.purchase_order_items || []).map((item: any, i: number) => (
+                      <div key={i} className="flex items-center justify-between gap-3 py-2 text-sm">
+                        <div className="min-w-0">
+                          <div className="font-medium truncate">{item.products?.name || 'Product'}</div>
+                          {item.product_variants?.size && <div className="text-xs text-[var(--muted-foreground)]">Size: {item.product_variants.size}</div>}
+                        </div>
+                        <div className="text-right whitespace-nowrap text-[var(--muted-foreground)]">Qty {Number(item.quantity || 0)} × {peso(Number(item.unit_cost || 0))}</div>
+                      </div>
+                    ))}
+                    {!poDetail.purchase_order_items?.length && <p className="text-xs text-[var(--muted-foreground)] py-3 text-center">No items listed.</p>}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </Modal>
         <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Create Purchase Order" size="lg">
           <div className="flex flex-col gap-4">
             <Select label="Supplier" value={supplierId} onChange={event => { setSupplierId(event.target.value); setItems([emptyLine()]); }} options={[{ value: '', label: 'Select supplier…' }, ...activeSuppliers.map(supplier => ({ value: supplier.id, label: supplier.name }))]} />
@@ -592,6 +687,8 @@ export function AdminCustomers() {
   const [customerList, setCustomerList] = useState<any[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [updatingStatus, setUpdatingStatus] = useState<string | null>(null);
+  const [orderDetail, setOrderDetail] = useState<any>(null);
+  const [orderDetailLoading, setOrderDetailLoading] = useState(false);
   const { toasts, add: addToast, remove } = useToast();
   const loadCustomers = async () => {
     try {
@@ -615,6 +712,24 @@ export function AdminCustomers() {
       addToast('error', cause instanceof Error ? cause.message : 'Unable to update customer status.');
     } finally {
       setUpdatingStatus(null);
+    }
+  };
+
+  const viewOrder = async (row: any) => {
+    if (!row?.orderId) return;
+    setOrderDetailLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from('orders')
+        .select('order_id, order_no, created_at, status, total_amount, payment_method, payment_status, shipping_name, shipping_email, shipping_phone, shipping_address, shipping_city, shipping_zip, shipping_country, order_items(quantity, price_at_purchase, product_variants(size, products(name, image)))')
+        .eq('order_id', row.orderId)
+        .single();
+      if (error) throw error;
+      setOrderDetail(data);
+    } catch (cause) {
+      addToast('error', cause instanceof Error ? cause.message : 'Unable to load order.');
+    } finally {
+      setOrderDetailLoading(false);
     }
   };
 
@@ -650,22 +765,64 @@ export function AdminCustomers() {
             <h3 className="font-semibold mb-4">Purchase History</h3>
             <DataTable
               data={(selected.orderHistory || []).map((order: any) => ({
+                orderId: order.id,
                 order: order.order_no || order.id,
                 date: new Date(order.created_at).toLocaleDateString(),
-                items: 'See order',
                 total: `₱${Number(order.total_amount || 0).toFixed(2)}`,
                 status: order.status,
               })) as any}
+              onRowClick={viewOrder}
               columns={[
                 { key: 'order', label: 'Order ID' },
                 { key: 'date', label: 'Date' },
-                { key: 'items', label: 'Items' },
                 { key: 'total', label: 'Total' },
-                { key: 'status', label: 'Status', render: (row: any) => <Badge variant="success">{row.status}</Badge> },
+                { key: 'status', label: 'Status', render: (row: any) => <Badge variant={row.status === 'Delivered' ? 'success' : row.status === 'Cancelled' ? 'danger' : 'warning'}>{row.status}</Badge> },
+                { key: 'view', label: '', sortable: false, render: (row: any) => (
+                  <button onClick={(e) => { e.stopPropagation(); void viewOrder(row); }} className="text-xs text-[var(--primary)] font-medium hover:underline">View details</button>
+                )},
               ]}
             />
           </div>
         </div>
+
+        <Modal open={orderDetailLoading || !!orderDetail} onClose={() => setOrderDetail(null)} title={orderDetail ? `Order ${orderDetail.order_no || orderDetail.order_id}` : 'Order'} size="lg">
+          {orderDetailLoading && <LoadingState message="Loading order…" />}
+          {orderDetail && (
+            <div className="flex flex-col gap-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between border-b border-[var(--border)] py-1"><span className="text-[var(--muted-foreground)]">Date</span><span>{new Date(orderDetail.created_at).toLocaleString('en-PH')}</span></div>
+                  <div className="flex justify-between border-b border-[var(--border)] py-1"><span className="text-[var(--muted-foreground)]">Status</span><Badge variant={orderDetail.status === 'Delivered' ? 'success' : orderDetail.status === 'Cancelled' ? 'danger' : 'warning'}>{orderDetail.status}</Badge></div>
+                  <div className="flex justify-between border-b border-[var(--border)] py-1"><span className="text-[var(--muted-foreground)]">Payment</span><span>{orderDetail.payment_method || '—'}</span></div>
+                  <div className="flex justify-between border-b border-[var(--border)] py-1"><span className="text-[var(--muted-foreground)]">Payment Status</span><span>{orderDetail.payment_status || '—'}</span></div>
+                </div>
+                <div className="bg-[var(--secondary)] rounded-[var(--radius)] p-3 text-sm space-y-1">
+                  <div className="font-medium">{orderDetail.shipping_name || '—'}</div>
+                  <div className="text-[var(--muted-foreground)]">{orderDetail.shipping_address}</div>
+                  <div className="text-[var(--muted-foreground)]">{[orderDetail.shipping_city, orderDetail.shipping_zip, orderDetail.shipping_country].filter(Boolean).join(', ')}</div>
+                  {orderDetail.shipping_phone && <div className="text-[var(--muted-foreground)]">{orderDetail.shipping_phone}</div>}
+                </div>
+              </div>
+              <div>
+                <div className="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)] mb-2">Items</div>
+                <div className="flex flex-col divide-y divide-[var(--border)] border-y border-[var(--border)]">
+                  {(orderDetail.order_items || []).map((item: any, i: number) => (
+                    <div key={i} className="flex items-center gap-3 py-2">
+                      <img src={safeImage(item.product_variants?.products?.image, item.product_variants?.products?.name)} alt="" className="w-10 h-10 object-cover rounded-[var(--radius)] bg-[var(--secondary)] flex-shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-medium truncate">{item.product_variants?.products?.name || 'Product'}</div>
+                        <div className="text-xs text-[var(--muted-foreground)]">{item.product_variants?.size ? `Size: ${item.product_variants.size} · ` : ''}Qty: {item.quantity}</div>
+                      </div>
+                      <span className="text-sm font-semibold">{peso(Number(item.price_at_purchase || 0) * Number(item.quantity || 0))}</span>
+                    </div>
+                  ))}
+                  {!orderDetail.order_items?.length && <p className="text-xs text-[var(--muted-foreground)] py-3 text-center">No line items found.</p>}
+                </div>
+                <div className="mt-3 flex justify-between font-bold"><span>Order Total</span><span>{peso(Number(orderDetail.total_amount || 0))}</span></div>
+              </div>
+            </div>
+          )}
+        </Modal>
       </div>
     </AdminSidebar>
   );
@@ -728,7 +885,9 @@ export function AdminSales() {
   const [summary, setSummary] = useState({ todaySales: 0, monthSales: 0, avgOrderValue: 0, returnRate: 0 });
   const [transactionsError, setTransactionsError] = useState('');
   const [summaryError, setSummaryError] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'All' | 'Pending' | 'Processing' | 'Delivered' | 'Cancelled'>('All');
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [paymentFilter, setPaymentFilter] = useState('All');
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState('All');
   useEffect(() => {
     let active = true;
     void fetchTransactions()
@@ -743,7 +902,16 @@ export function AdminSales() {
       .catch(error => { if (active) setSummaryError(error instanceof Error ? error.message : 'Unable to load the sales summary.'); });
     return () => { active = false; };
   }, []);
-  const filteredTransactions = statusFilter === 'All' ? transactionList : transactionList.filter((t: any) => t.status === statusFilter);
+  const statusOptions = ['All', ...Array.from(new Set(transactionList.map((t: any) => t.status).filter(Boolean)))];
+  const paymentOptions = ['All', ...Array.from(new Set(transactionList.map((t: any) => t.payment).filter(Boolean)))];
+  const paymentStatusOptions = ['All', ...Array.from(new Set(transactionList.map((t: any) => t.paymentStatus).filter(Boolean)))];
+  const paymentLabel = (m: string) => m === 'card' ? 'Card' : m === 'cash_on_delivery' ? 'Cash on Delivery' : m;
+  const filteredTransactions = transactionList.filter((t: any) =>
+    (statusFilter === 'All' || t.status === statusFilter) &&
+    (paymentFilter === 'All' || t.payment === paymentFilter) &&
+    (paymentStatusFilter === 'All' || t.paymentStatus === paymentStatusFilter)
+  );
+  const filtersActive = statusFilter !== 'All' || paymentFilter !== 'All' || paymentStatusFilter !== 'All';
   const cards = [
     { l: 'Today\'s Sales', v: peso(summary.todaySales) },
     { l: 'This Month', v: peso(summary.monthSales) },
@@ -765,6 +933,30 @@ export function AdminSales() {
           ))}
         </div>
         <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-xl)] p-5">
+          <div className="mb-4 flex flex-wrap items-end gap-3">
+            <Select
+              label="Status"
+              value={statusFilter}
+              onChange={event => setStatusFilter(event.target.value)}
+              options={statusOptions.map(value => ({ value, label: value === 'All' ? 'All statuses' : value }))}
+            />
+            <Select
+              label="Payment Method"
+              value={paymentFilter}
+              onChange={event => setPaymentFilter(event.target.value)}
+              options={paymentOptions.map(value => ({ value, label: value === 'All' ? 'All methods' : paymentLabel(value) }))}
+            />
+            <Select
+              label="Payment Status"
+              value={paymentStatusFilter}
+              onChange={event => setPaymentStatusFilter(event.target.value)}
+              options={paymentStatusOptions.map(value => ({ value, label: value === 'All' ? 'All payment statuses' : value }))}
+            />
+            {filtersActive && (
+              <Button variant="outline" size="sm" onClick={() => { setStatusFilter('All'); setPaymentFilter('All'); setPaymentStatusFilter('All'); }}>Clear filters</Button>
+            )}
+            <span className="ml-auto text-xs text-[var(--muted-foreground)]">{filteredTransactions.length} of {transactionList.length} transactions</span>
+          </div>
           <DataTable
             data={filteredTransactions as any}
             columns={[
