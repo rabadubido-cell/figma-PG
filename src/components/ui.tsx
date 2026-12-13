@@ -198,9 +198,9 @@ export function useTableMetrics(rowCount: number) {
 }
 
 export function DataTable<T extends Record<string, unknown>>({
-  columns, data, emptyMessage = 'No records found',
+  columns, data, emptyMessage = 'No records found', onRowClick,
 }: {
-  columns: Column<T>[]; data: T[]; emptyMessage?: React.ReactNode;
+  columns: Column<T>[]; data: T[]; emptyMessage?: React.ReactNode; onRowClick?: (row: T) => void;
 }) {
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
@@ -314,7 +314,11 @@ export function DataTable<T extends Record<string, unknown>>({
             {rows.length === 0 ? (
               <tr><td colSpan={columns.length} style={{ height: bodyH }} className="px-4 text-center text-[var(--muted-foreground)]">{emptyMessage}</td></tr>
             ) : rows.map((row, i) => (
-              <tr key={rowKeys[i]} className="border-b border-[var(--border)] last:border-0 hover:bg-[var(--secondary)] transition-colors">
+              <tr
+                key={rowKeys[i]}
+                onClick={onRowClick ? () => onRowClick(row) : undefined}
+                className={`border-b border-[var(--border)] last:border-0 hover:bg-[var(--secondary)] transition-colors ${onRowClick ? 'cursor-pointer' : ''}`}
+              >
                 {columns.map(col => {
                   const raw = col.render ? undefined : String(row[col.key as keyof T] ?? '');
                   return (

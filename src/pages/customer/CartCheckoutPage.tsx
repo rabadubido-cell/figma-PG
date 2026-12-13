@@ -153,7 +153,7 @@ export default function CartCheckoutPage() {
         const product = products.find(candidate => candidate.id === item.id);
         const option = product?.variantOptions?.find(candidate => candidate.id === item.variantId);
         if (!item.variantId) return [{ key: item.key, message: `${item.name}: choose a variant again.` }];
-        if (!product || !option) return [{ key: item.key, message: `${item.name}: this variant is no longer available.` }];
+        if (!product || product.status === 'Archived' || !option) return [{ key: item.key, message: `${item.name}: this variant is no longer available.` }];
         if (option.expiryStatus === 'Expired' || option.expiryStatus === 'Near Expiry') {
           return [{ key: item.key, message: `${item.name}: ${option.label} is expired or near expiry.` }];
         }
@@ -225,9 +225,10 @@ export default function CartCheckoutPage() {
         },
         paymentMethod,
       });
-      // The order went through: empty the cart (place_order also clears the
-      // server-side cart rows for this customer).
-      clearCart();
+      // The order went through: empty the cart. Await the server-side clear so
+      // those rows are gone before any reload, otherwise they repopulate the
+      // cart from the just-placed order.
+      await clearCart();
       setOrderNumber(order.order_number || order.order_no || 'N/A');
       setStep(2);
     } catch (cause) {

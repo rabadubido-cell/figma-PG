@@ -81,10 +81,7 @@ export default function AdminOrders() {
     if (!user) return;
     setUpdatingStatus(orderId);
     try {
-      const { error: updateError } = await supabase
-        .from('orders')
-        .update({ status: nextStatus })
-        .eq('order_id', orderId);
+      const { error: updateError } = await supabase.rpc('update_order_status', { p_order_id: orderId, p_status: nextStatus });
       if (updateError) throw updateError;
       addToast('success', `Order ${orderId} updated to ${nextStatus}.`);
       setDetail(null);
@@ -159,6 +156,7 @@ export default function AdminOrders() {
           ) : (
             <DataTable
               data={filteredOrders as any}
+              onRowClick={viewDetail}
               columns={[
                 { key: 'order_id', label: 'Order #', render: (row: any) => <span className="font-mono text-sm">{row.order_id}</span> },
                 { key: 'shipping_name', label: 'Customer', render: (row: any) => <span className="text-sm">{row.shipping_name || '—'}</span> },
@@ -166,7 +164,7 @@ export default function AdminOrders() {
                 { key: 'created_at', label: 'Date', render: (row: any) => <span className="text-sm text-[var(--muted-foreground)]">{new Date(row.created_at).toLocaleDateString('en-PH')}</span> },
                 { key: 'total', label: 'Total', render: (row: any) => <span className="text-sm font-semibold">{peso(row.total)}</span> },
                 { key: 'status', label: 'Status', sortable: false, render: (row: any) => (
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                     <Badge variant={statusVariants[row.status] || 'muted'}>{row.status}</Badge>
                     {canManage && (
                       <select
@@ -183,13 +181,13 @@ export default function AdminOrders() {
                   </div>
                 )},
                 { key: 'view', label: '', sortable: false, render: (row: any) => (
-                  <button onClick={() => viewDetail(row)} className="p-1.5 hover:bg-[var(--secondary)] rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors" aria-label={`View order ${row.order_id}`}>
+                  <button onClick={(e) => { e.stopPropagation(); viewDetail(row); }} className="p-1.5 hover:bg-[var(--secondary)] rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors" aria-label={`View order ${row.order_id}`}>
                     <span className="sr-only">View order</span>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                   </button>
                 )},
                 { key: 'actions', label: '', sortable: false, render: (row: any) => (
-                  <button onClick={() => viewDetail(row)} className="text-xs text-[var(--primary)] font-medium hover:underline">View details</button>
+                  <button onClick={(e) => { e.stopPropagation(); viewDetail(row); }} className="text-xs text-[var(--primary)] font-medium hover:underline">View details</button>
                 )},
               ]}
             />

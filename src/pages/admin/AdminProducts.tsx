@@ -765,6 +765,11 @@ export default function AdminProducts() {
     if (!archiveId) return;
     const { error: archiveError } = await supabase.from('products').update({ status: 'Archived' }).eq('product_id', archiveId);
     if (archiveError) { addToast('error', archiveError.message); return; }
+    // Pull the archived product out of every customer's cart so it can't be
+    // checked out or reappear later (RPC bypasses cart RLS for other users).
+    const { data: variantRows } = await supabase.from('product_variants').select('variant_id').eq('product_id', archiveId);
+    const variantIds = ((variantRows || []) as { variant_id: string }[]).map(v => v.variant_id);
+    if (variantIds.length) await supabase.rpc('clear_cart_items_for_variants', { p_variant_ids: variantIds });
     addToast('info', 'Product moved to Archived Products.');
     setArchiveId(null);
     await refresh();

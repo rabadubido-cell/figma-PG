@@ -501,6 +501,15 @@ function OrdersSection({ addToast }: { addToast: (t: any, m: string) => void }) 
 
   useEffect(() => { void loadOrders(); }, [user?.id]);
 
+  useEffect(() => {
+    if (!user?.id) return;
+    const channel = supabase
+      .channel(`customer-orders-live:${user.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `user_id=eq.${user.id}` }, () => { void loadOrders(); })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [user?.id]);
+
   const trackingSteps = ['Order Placed', 'Processing', 'Shipped', 'Out for Delivery', 'Delivered'];
   const statusStepIndex: Record<string, number> = { Pending: 0, Processing: 1, Shipped: 2, 'Out for Delivery': 3, Delivered: 4, Cancelled: 0 };
   const isCancellable = (status: string) => status === 'Pending' || status === 'Processing';

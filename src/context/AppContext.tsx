@@ -28,7 +28,7 @@ interface AppCtx {
   addToCart: (item: Omit<CartItem, 'qty' | 'key' | 'variantId'> & { variantId: string }) => void;
   removeFromCart: (key: string) => void;
   updateQty: (key: string, qty: number) => void;
-  clearCart: () => void;
+  clearCart: () => PromiseLike<unknown> | undefined;
   cartCount: number;
   cartTotal: number;
   wishlist: string[];
@@ -203,7 +203,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const clearCart = () => {
     setCart([]);
     persistLocalData([], wishlist);
-    if (user) void supabase.from('cart_items').delete().eq('user_id', user.id);
+    // Return the delete so callers (checkout) can await it: the server rows must
+    // be gone before the page reloads, or they repopulate the cart on next load.
+    if (user) return supabase.from('cart_items').delete().eq('user_id', user.id);
   };
   const toggleWishlist = (id: string) => {
     const exists = wishlist.includes(id);
