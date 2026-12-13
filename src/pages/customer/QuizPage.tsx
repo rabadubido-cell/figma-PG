@@ -206,6 +206,8 @@ const answer = answers[steps.findIndex((s) => s.id === current.id)];
 
     setSavingProfile(true);
     setProfileSaveError('');
+    const primary = answers[0];
+    const preferredCategory = primary === 'Skin' ? 'Skin Care' : primary === 'Hair' ? 'Hair Care' : primary === 'Body' ? 'Body Care' : '';
     const profile = {
       concern: answers[0] || null,
       skinType: answers[steps.findIndex((s) => s.id === 'skinType')] || null,
@@ -214,6 +216,7 @@ const answer = answers[steps.findIndex((s) => s.id === current.id)];
       hairConcern: answers[steps.findIndex((s) => s.id === 'hairConcern')] || [],
       bodyConcern: answers[steps.findIndex((s) => s.id === 'bodyConcern')] || [],
       ageRange: answers[steps.findIndex((s) => s.id === 'age')] || null,
+      preferredCategories: preferredCategory ? [preferredCategory] : [],
       additionalConcern: additionalConcern.trim(),
       updatedAt: new Date().toISOString(),
     };

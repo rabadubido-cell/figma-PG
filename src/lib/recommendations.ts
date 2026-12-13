@@ -21,6 +21,49 @@ function profileStrings(value: unknown): string[] {
   return [];
 }
 
+// Maps the quiz's human-readable concern labels to the words a matching
+// product is likely to carry in its name/description/category/tags, so an
+// "Acne & Breakouts" answer rewards blemish/salicylic products instead of only
+// matching the literal label.
+const CONCERN_KEYWORDS: Record<string, string[]> = {
+  // Skin
+  'acne & breakouts': ['acne', 'breakout', 'blemish', 'pore', 'salicylic', 'oil control', 'clarifying', 'tea tree'],
+  'fine lines & wrinkles': ['fine line', 'wrinkle', 'anti-aging', 'anti aging', 'firming', 'collagen', 'retinol', 'youth'],
+  'dark spots & uneven tone': ['dark spot', 'brighten', 'even tone', 'hyperpigmentation', 'vitamin c', 'glow', 'whitening', 'niacinamide'],
+  'dryness & dehydration': ['dry', 'hydrat', 'moistur', 'dehydrat', 'nourish'],
+  'large pores': ['pore', 'refine', 'tighten', 'oil control'],
+  'redness & irritation': ['redness', 'irritat', 'calm', 'soothing', 'sensitive', 'cica', 'aloe'],
+  // Hair
+  dandruff: ['dandruff', 'scalp', 'anti-dandruff', 'flaky'],
+  'breakage & damage': ['damage', 'repair', 'breakage', 'strengthen', 'keratin', 'bond'],
+  'oily scalp': ['oily', 'oil control', 'scalp', 'clarif'],
+  frizz: ['frizz', 'smooth', 'anti-frizz', 'sleek'],
+  'volume & fullness': ['volume', 'fullness', 'thicken', 'volumiz', 'body'],
+  // Body
+  'body acne': ['acne', 'breakout', 'blemish', 'salicylic', 'body'],
+  'dark spots': ['dark spot', 'brighten', 'even tone', 'whitening', 'vitamin c'],
+  'stretch marks': ['stretch mark', 'firm', 'elastic', 'scar'],
+  'rough skin': ['rough', 'exfoliat', 'smooth', 'scrub'],
+  'body odor': ['odor', 'deodorant', 'fresh', 'antiperspirant'],
+};
+
+const concernKeywords = (label: string): string[] => CONCERN_KEYWORDS[normalized(label)] || [normalized(label)];
+
+// '+' per concern that a product can plausibly address, capped so a long
+// concern list can't drown out the other signals.
+function scoreConcerns(labels: string[], productText: string): { points: number; matched: string[] } {
+  let points = 0;
+  const matched: string[] = [];
+  for (const label of labels) {
+    const key = normalized(label);
+    if (key && concernKeywords(key).some(keyword => keyword && productText.includes(keyword))) {
+      points += 8;
+      matched.push(label);
+    }
+  }
+  return { points: Math.min(points, 24), matched };
+}
+
 export async function recordCustomerInteraction(
   userId: string | null | undefined,
   productId: string,
@@ -117,6 +160,26 @@ export async function recommendProducts(customerId: string | null, products: Pro
     const hairTypeRaw = (profile as any).hairType || (profile as any).hair_type || (profile as any).hairtype;
     const hairTypeTerms = hairTypeRaw ? [normalized(hairTypeRaw)].filter(Boolean) : [];
 
+    // Skin/body concerns and skin type were collected by the quiz but never
+    // scored before. They are the strongest signal of what the customer needs.
+    const toTermList = (value: unknown): string[] =>
+      (Array.isArray(value) ? value : [value]).map(v => normalized(v)).filter(Boolean);
+    const skinConcerns = toTermList((profile as any).skinConcern || (profile as any).skin_concerns);
+    const bodyConcerns = toTermList((profile as any).bodyConcern || (profile as any).body_concerns);
+    const skinType = normalized((profile as any).skinType || (profile as any).skin_type);
+    const additionalConcern = normalized((profile as any).additionalConcern || (profile as any).additional_concern);
+
+    // Primary concern drives a default category preference even for profiles
+    // saved before the quiz started writing `preferredCategories`.
+    const concernCategory =
+      primaryConcern === 'skin' ? 'skin care'
+        : primaryConcern === 'hair' ? 'hair care'
+          : primaryConcern === 'body' ? 'body care'
+            : '';
+    const categoryPreferences = preferredCategories.length
+      ? preferredCategories
+      : (concernCategory ? [concernCategory] : []);
+
     const scored = products.map(product => {
       const productText = normalized(`${product.name} ${product.description} ${product.category} ${product.brand} ${(product.tags || []).join(' ')}`);
       const reasons = [...(reasonsByProduct.get(product.id) || [])];
@@ -127,49 +190,65 @@ export async function recommendProducts(customerId: string | null, products: Pro
         reasons.push('Related to your cart, wishlist, purchases, or product activity');
       }
 
-      // Strongly weight Hair Care products when the user's primary focus is Hair.
-      // Hair products dominate the top; other categories still appear but lower.
-      if (isHairFocus) {
-        const isHairProduct =
-          product.category === 'Hair Care' ||
-          productText.includes('hair') ||
-          productText.includes('shampoo') ||
-          productText.includes('conditioner') ||
-          productText.includes('scalp');
-        if (isHairProduct) {
-          score += 30;
-          const hairReasonParts: string[] = [];
-          const matchedHairConcerns = hairConcernTerms.filter(term => productText.includes(term));
-          if (matchedHairConcerns.length) {
-            score += matchedHairConcerns.length * 8;
-            hairReasonParts.push(matchedHairConcerns.join(' & '));
-          }
-          if (hairTypeTerms.length && hairTypeTerms.some(term => productText.includes(term))) {
-            score += 5;
-            hairReasonParts.push(hairTypeTerms.join(' & '));
-          }
-          const concernLabel = hairReasonParts.length
-            ? ` — ${hairReasonParts.join(' & ')}`
-            : '';
-          reasons.push(`Matched your Hair Care routine${concernLabel}`);
-        } else {
-          // Non-hair products get a strong penalty so they sink below hair products.
-          score -= 40;
+      // Specific concern matches (skin / hair / body) — the core of accuracy.
+      const categoryMatch = categoryPreferences.some(category => productText.includes(category));
+      if (categoryMatch) {
+        score += 12;
+        reasons.push('Matches your preferred product category');
+      }
+
+      const skinMatch = scoreConcerns(skinConcerns, productText);
+      if (skinMatch.points) {
+        score += skinMatch.points;
+        reasons.push(`Targets your ${skinMatch.matched.join(' & ').toLowerCase()} concern`);
+      }
+
+      const bodyMatch = scoreConcerns(bodyConcerns, productText);
+      if (bodyMatch.points) {
+        score += bodyMatch.points;
+        reasons.push(`Targets your ${bodyMatch.matched.join(' & ').toLowerCase()} concern`);
+      }
+
+      const hairFocus = isHairFocus || primaryConcern === 'hair';
+      const isHairProduct =
+        product.category === 'Hair Care' ||
+        productText.includes('hair') ||
+        productText.includes('shampoo') ||
+        productText.includes('conditioner') ||
+        productText.includes('scalp');
+
+      if (hairFocus) {
+        // Gradated: boost hair products, only mildly demote unrelated ones.
+        score += isHairProduct ? 30 : -10;
+      }
+
+      if (isHairProduct && hairConcernTerms.length) {
+        const hairMatch = scoreConcerns(hairConcernTerms, productText);
+        if (hairMatch.points) {
+          score += hairMatch.points;
+          reasons.push(`Targets your ${hairMatch.matched.join(' & ').toLowerCase()} concern`);
         }
-      } else {
-        const categoryMatch = preferredCategories.some(category => productText.includes(category));
-        if (categoryMatch) {
-          score += 12;
-          reasons.push('Matches a preferred product category');
+        if (hairTypeTerms.some(term => productText.includes(term))) {
+          score += 5;
+          reasons.push('Suited to your hair type');
         }
       }
 
-      const matchedTerms = [...new Set(profileTerms.filter(term => productText.includes(term)))];
+      // Skin type (Oily, Dry, Sensitive…) is a direct suitability signal.
+      if (skinType && productText.includes(skinType)) {
+        score += 8;
+        reasons.push(`Suited to ${skinType} skin`);
+      }
+
+      // Free-text concern the customer typed is read into the term match below.
+      const additionalTerms = additionalConcern.split(/[^a-z0-9]+/).filter(term => term.length > 3);
+
+      const matchedTerms = [...new Set(
+        [...profileTerms, ...additionalTerms].filter(term => term.length > 2 && productText.includes(term)),
+      )];
       if (matchedTerms.length) {
         score += Math.min(20, matchedTerms.length * 5);
-        if (!isHairFocus || reasons.length === 0) {
-          reasons.push('Matches your saved beauty preferences');
-        }
+        if (reasons.length === 0) reasons.push('Matches your saved beauty preferences');
       }
 
       for (const rule of rules) {
