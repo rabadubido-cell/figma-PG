@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { TrendingUp, TrendingDown, Users, Package, AlertTriangle, Brain, ArrowUpRight } from 'lucide-react';
-import { Card, Badge, useToast, ToastContainer } from '../../components/ui';
+import { Card, Badge, Select, useToast, ToastContainer } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import AdminSidebar from '../../components/AdminSidebar';
 import { fetchDashboardData } from '../../lib/adminData';
@@ -16,12 +16,24 @@ const colorMap: Record<string, string> = {
 };
 
 const categoryColors = ['#B5697A', '#5B8C85', '#D4944C', '#6F82A8', '#8B6B9E', '#7A8F52'];
+const topProductColors = ['#B5697A', '#5B8C85', '#D4944C', '#6F82A8', '#8B6B9E', '#7A8F52'];
+const yearPalette = ['#B5697A', '#5B8C85', '#D4944C', '#6F82A8', '#8B6B9E', '#7A8F52'];
+
+const trendFilters = [
+  { value: '1m', label: 'This month', months: 1 },
+  { value: '3m', label: 'Past 3 months', months: 3 },
+  { value: '6m', label: 'Past 6 months', months: 6 },
+  { value: '9m', label: 'Past 9 months', months: 9 },
+  { value: '1y', label: '1 year', months: 12 },
+  { value: '3y', label: '3 years', months: 36 },
+] as const;
 
 export default function AdminDashboard() {
   const { user } = useAuth();
   const isSuperAdmin = user?.role === 'super_admin';
   const [dashboard, setDashboard] = useState<any>({ salesData: [], topProducts: [], categoryData: [], expiringVariants: [], totalSales: 0, customerCount: 0, activeCustomerCount: 0, productCount: 0, supplierCount: 0, inventoryUnits: 0, lowStock: 0 });
   const [error, setError] = useState<string | null>(null);
+  const [timeFilter, setTimeFilter] = useState<string>('6m');
   const { toasts, add: addToast, remove } = useToast();
   // useToast() returns a fresh `add` each render; keep it in a ref so the
   // polling effect below does not restart (and re-poll) on every render.
@@ -49,6 +61,39 @@ export default function AdminDashboard() {
     };
   }, []);
   const { salesData, topProducts, categoryData } = dashboard;
+  const activeFilter = trendFilters.find(filter => filter.value === timeFilter) || trendFilters[2];
+  const isQuarterly = timeFilter === '1y' || timeFilter === '3y';
+
+  // Monthly window anchored on the newest month present in the data so a filter
+  // never renders an empty chart before the current month has sales.
+  const monthlyFiltered = useMemo(() => {
+    if (!salesData.length) return [];
+    const latest = new Date(salesData[salesData.length - 1].month_date);
+    const cutoff = new Date(latest.getFullYear(), latest.getMonth() - (activeFilter.months - 1), 1);
+    return salesData.filter((row: any) => new Date(row.month_date) >= cutoff);
+  }, [salesData, activeFilter.months]);
+
+  // Quarterly bars for 1y/3y: sum the monthly rows into Q1–Q4 buckets.
+  const quarterlyData = useMemo(() => {
+    if (!isQuarterly) return [];
+    const buckets = new Map<string, { label: string; year: number; quarter: number; sales: number }>();
+    for (const row of monthlyFiltered) {
+      const date = new Date(row.month_date);
+      const year = date.getFullYear();
+      const quarter = Math.floor(date.getMonth() / 3) + 1;
+      const key = `${year}-Q${quarter}`;
+      const bucket = buckets.get(key) || { label: `Q${quarter} ${year}`, year, quarter, sales: 0 };
+      bucket.sales += Number(row.sales || 0);
+      buckets.set(key, bucket);
+    }
+    return Array.from(buckets.values()).sort((left, right) => left.year - right.year || left.quarter - right.quarter);
+  }, [monthlyFiltered, isQuarterly]);
+
+  // One colour per year for the 3-year view.
+  const yearColorMap = useMemo(() => {
+    const years = Array.from(new Set(quarterlyData.map(row => row.year))).sort((a, b) => a - b);
+    return new Map(years.map((year, index) => [year, yearPalette[index % yearPalette.length]]));
+  }, [quarterlyData]);
   const totalCategoryValue = categoryData.reduce((sum: number, item: any) => sum + item.value, 0) || 1;
   const topProduct = topProducts[0];
   const summaryItems = [
@@ -109,22 +154,55 @@ export default function AdminDashboard() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {/* Sales trend */}
           <Card className="lg:col-span-2 p-5">
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex items-start justify-between gap-3 mb-4">
               <div>
                 <h2 className="font-semibold text-sm">Sales Trend</h2>
-                <p className="text-xs text-[var(--muted-foreground)]">Last 6 months</p>
+                <p className="text-xs text-[var(--muted-foreground)]">{activeFilter.label}{isQuarterly ? ' · quarterly' : ''}</p>
               </div>
-              <Badge variant="success">↑ 12.4%</Badge>
+              <Select
+                className="w-40"
+                value={timeFilter}
+                onChange={event => setTimeFilter(event.target.value)}
+                options={trendFilters.map(filter => ({ value: filter.value, label: filter.label }))}
+              />
             </div>
-            <ResponsiveContainer width="100%" height={200}>
-              <LineChart data={salesData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} tickFormatter={v => `₱${(v / 1000).toFixed(0)}k`} />
-                <Tooltip formatter={(v: any) => [`₱${Number(v || 0).toLocaleString()}`, 'Sales']} contentStyle={{ borderRadius: '8px', border: '1px solid var(--border)', fontSize: 12 }} />
-                <Line type="monotone" dataKey="sales" stroke="var(--primary)" strokeWidth={2.5} dot={{ fill: 'var(--primary)', r: 3 }} activeDot={{ r: 5 }} />
-              </LineChart>
-            </ResponsiveContainer>
+            {isQuarterly && !quarterlyData.length ? (
+              <div className="flex h-[200px] items-center justify-center text-xs text-[var(--muted-foreground)]">No sales recorded in this period.</div>
+            ) : isQuarterly ? (
+              <ResponsiveContainer width="100%" height={200}>
+                <BarChart data={quarterlyData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} tickFormatter={v => `₱${(v / 1000).toFixed(0)}k`} />
+                  <Tooltip formatter={(v: any) => [`₱${Number(v || 0).toLocaleString()}`, 'Sales']} contentStyle={{ borderRadius: '8px', border: '1px solid var(--border)', fontSize: 12 }} />
+                  <Bar dataKey="sales" radius={[4, 4, 0, 0]}>
+                    {quarterlyData.map((row, index) => (
+                      <Cell key={index} fill={timeFilter === '3y' ? (yearColorMap.get(row.year) || 'var(--primary)') : 'var(--primary)'} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <ResponsiveContainer width="100%" height={200}>
+                <LineChart data={monthlyFiltered}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                  <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} tickFormatter={v => `₱${(v / 1000).toFixed(0)}k`} />
+                  <Tooltip formatter={(v: any) => [`₱${Number(v || 0).toLocaleString()}`, 'Sales']} contentStyle={{ borderRadius: '8px', border: '1px solid var(--border)', fontSize: 12 }} />
+                  <Line type="monotone" dataKey="sales" stroke="var(--primary)" strokeWidth={2.5} dot={{ fill: 'var(--primary)', r: 3 }} activeDot={{ r: 5 }} />
+                </LineChart>
+              </ResponsiveContainer>
+            )}
+            {timeFilter === '3y' && quarterlyData.length > 0 && (
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                {Array.from(yearColorMap.entries()).map(([year, color]) => (
+                  <div key={year} className="flex items-center gap-1.5 text-xs">
+                    <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: color }} />
+                    <span className="text-[var(--muted-foreground)]">{year}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </Card>
 
           {/* Category donut */}
@@ -163,7 +241,9 @@ export default function AdminDashboard() {
                 <XAxis type="number" tick={{ fontSize: 10, fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} tickFormatter={v => `₱${(v / 1000).toFixed(0)}k`} />
                 <YAxis type="category" dataKey="name" tick={{ fontSize: 10, fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} width={110} />
                 <Tooltip formatter={(v: any) => [`₱${Number(v || 0).toLocaleString()}`, 'Revenue']} contentStyle={{ borderRadius: '8px', border: '1px solid var(--border)', fontSize: 12 }} />
-                <Bar dataKey="sales" fill="var(--primary)" radius={[0, 4, 4, 0]} />
+                <Bar dataKey="sales" radius={[0, 4, 4, 0]}>
+                  {topProducts.map((_: any, index: number) => <Cell key={index} fill={topProductColors[index % topProductColors.length]} />)}
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           </Card>
