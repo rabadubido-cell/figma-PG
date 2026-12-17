@@ -9,6 +9,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { hasModulePermission } from '../../lib/permissions';
 import AdminSidebar from '../../components/AdminSidebar';
 import { expiryStatus, expiryBadgeVariant, formatExpiryDate } from '../../lib/expiry';
+import { stockAfterByMovement } from '../../lib/movementStockAfter';
 
 // Each row is one VARIANT, because that's the level inventory is actually
 // tracked at in the database (public.inventory.variant_id). A product with
@@ -183,19 +184,21 @@ export default function AdminInventory() {
   const loadMovements = async () => {
     const { data, error: movementError } = await supabase
       .from('inventory_movements')
-      .select('id:movement_id, movement_no, variant_id, movement_type, quantity, stock_after, user_document, reference, notes, created_at, product_variants(size, products(name))')
+      .select('id:movement_id, movement_no, variant_id, movement_type, quantity, stock_after, user_document, reference, notes, created_at, product_variants(size, products(name), inventory(stock_quantity))')
       .order('created_at', { ascending: false })
       .limit(30);
 
     if (movementError) { setError(movementError.message); return; }
-    setMovements((data || []).map((row: any) => ({
+    const rows = (data || []) as any[];
+    const stockAfter = stockAfterByMovement(rows);
+    setMovements(rows.map((row: any) => ({
       id: row.id,
       movementNo: row.movement_no || row.id.slice(0, 8),
       product: row.product_variants?.products?.name || row.variant_id,
       variant: row.product_variants?.size || 'Standard',
       type: row.movement_type,
       qty: row.quantity,
-      stockAfter: row.stock_after ?? null,
+      stockAfter: stockAfter.get(row.id) ?? row.stock_after ?? null,
       userDocument: row.user_document ?? null,
       notes: row.notes ?? null,
       date: new Date(row.created_at).toLocaleDateString(),
